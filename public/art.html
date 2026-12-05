@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f0e7">
+  <title>Gesso — The private layer</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="unlocked-page gesso-private-page">
+  <header class="site-nav private-nav">
+    <a href="/" class="gesso-wordmark" aria-label="Gesso home"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <div class="gate-nav-actions">
+      <button id="share-btn" class="icon-text-button" type="button">Share this story <span aria-hidden="true">↗</span></button>
+      <a href="collection.html">My collection</a>
+    </div>
+  </header>
+
+  <main class="private-main page-width" id="private">
+    <section class="private-intro">
+      <div class="private-intro-copy">
+        <span class="private-unlocked-label"><span>✳</span> YOU'RE INSIDE</span>
+        <h1 id="dynamic-title">Opening the private layer…</h1>
+        <p class="private-byline" id="dynamic-byline"></p>
+        <p class="private-intro-note">The frame was the beginning. Here's a little more of what the artist wanted you to see.</p>
+      </div>
+      <div class="private-collector-mark" aria-label="A discovery made on Gesso"><span>✳</span><small>A GESSO<br>DISCOVERY</small></div>
+    </section>
+
+    <figure class="private-cover-wrap" id="private-cover-wrap" hidden>
+      <img id="private-cover-image" alt="Artwork">
+      <figcaption>THE WORK, AS YOU FIRST FOUND IT</figcaption>
+    </figure>
+
+    <section class="private-content-grid">
+      <article class="private-content-card voice-card" id="voice-card" hidden>
+        <div class="content-card-topline"><span class="content-type-icon">♫</span><span class="section-kicker">A NOTE FROM THE ARTIST</span></div>
+        <h2>Hear it in the artist's own words.</h2>
+        <p>A thought, a memory, or the thing that never quite fits on a gallery label.</p>
+        <div class="voice-player">
+          <button id="play" class="voice-play-button" type="button" aria-label="Play artist voice note"><span class="icon">▶</span></button>
+          <div class="voice-track"><div class="voice-waveform" id="waveform" aria-hidden="true"></div><div class="voice-track-meta"><span>ARTIST VOICE</span><span id="voice-duration">Press play</span></div></div>
+        </div>
+        <audio id="audio-element" preload="metadata"></audio>
+      </article>
+
+      <article class="private-content-card sketches-card" id="sketch-card">
+        <div class="content-card-topline"><span class="content-type-icon">▧</span><span class="section-kicker">BEHIND THE CANVAS</span></div>
+        <h2>The work before the work.</h2>
+        <p>A few glimpses of the decisions, experiments and happy accidents along the way.</p>
+        <div id="sketch-gallery" class="sketch-gallery">
+          <div id="no-sketch-msg" class="no-sketch-message">The artist hasn't added process images for this piece.</div>
+        </div>
+      </article>
+
+      <article class="private-content-card video-card" id="video-card" hidden>
+        <div class="content-card-topline"><span class="content-type-icon">▷</span><span class="section-kicker">INSIDE THE STUDIO</span></div>
+        <h2>A little closer to the making.</h2>
+        <p>Watch the artwork take shape, one moment at a time.</p>
+        <div class="video-container"><video id="process-video" controls playsinline preload="metadata"></video></div>
+      </article>
+    </section>
+
+    <section class="private-sound-row" id="mood-row" hidden>
+      <div class="sound-note-icon">♫</div>
+      <div class="sound-note-copy"><span class="section-kicker">THE ARTIST'S SOUNDTRACK</span><strong>A song chosen for this piece.</strong><span>Let the artist set the mood, or keep the gallery quiet.</span></div>
+      <button id="mood-toggle" class="sound-toggle" type="button" aria-pressed="false"><span aria-hidden="true">▶</span> Play sound</button>
+      <audio id="mood-audio" loop preload="none"></audio>
+    </section>
+
+    <section class="keep-discovery-card">
+      <div class="keep-discovery-mark">✳</div>
+      <div><span class="section-kicker">SOMETHING TO KEEP</span><h2>This little moment can come with you.</h2><p>Save the artwork to your Gesso collection and come back to its story whenever you like.</p></div>
+      <button id="save-trigger" class="button button-dark" type="button">Save to my collection <span aria-hidden="true">↗</span></button>
+    </section>
+
+    <div class="private-bottom-row">
+      <a href="/" class="gate-back-link">← Find another artwork</a>
+      <button id="report-btn" class="report-link" type="button">Report this content</button>
+    </div>
+  </main>
+
+  <div id="lightbox" class="lightbox-overlay"><img id="lightbox-img" src="" alt="Enlarged process image"></div>
+
+  <div id="save-modal" class="modal-overlay" aria-labelledby="save-modal-title" aria-modal="true" role="dialog">
+    <div class="save-modal-content gesso-save-modal">
+      <button id="skip-save-btn" class="save-modal-close" type="button" aria-label="Close">×</button>
+      <div class="save-modal-spark">✳</div>
+      <span class="section-kicker">KEEP THIS ONE CLOSE</span>
+      <h2 id="save-modal-title">A little piece of your art journey.</h2>
+      <p>Add your email and we'll send you a private link to your collection. No account or password to remember.</p>
+      <form id="save-cloud-form">
+        <label class="sr-only" for="cloud-email">Your email</label>
+        <input type="email" id="cloud-email" placeholder="Your email address" autocomplete="email" required>
+        <button type="submit" class="button button-dark">Send my collection link <span aria-hidden="true">↗</span></button>
+        <p id="cloud-feedback" class="save-feedback" role="status" aria-live="polite"></p>
+      </form>
+      <button id="skip-save-btn-bottom" class="skip-btn" type="button">Maybe later</button>
+    </div>
+  </div>
+
+  <script src="js/private.js"></script>
+  <script>
+    const shareStoryButton = document.getElementById('share-btn');
+    shareStoryButton.addEventListener('click', async () => {
+      const title = document.getElementById('dynamic-title').textContent;
+      const url = window.location.href.split('&owned')[0];
+      try {
+        if (navigator.share) await navigator.share({ title: `Gesso — ${title}`, text: `There's more to the art. Step inside the story behind ${title}.`, url });
+        else {
+          await navigator.clipboard.writeText(url);
+          shareStoryButton.textContent = 'Link copied ✓';
+          window.setTimeout(() => { shareStoryButton.textContent = 'Share this story ↗'; }, 1800);
+        }
+      } catch (error) { if (error.name !== 'AbortError') console.warn(error); }
+    });
+
+    document.getElementById('report-btn').addEventListener('click', async () => {
+      const workId = new URLSearchParams(window.location.search).get('id');
+      if (workId && confirm('Would you like to report this artwork for review?')) {
+        const response = await fetch(`/api/report/${encodeURIComponent(workId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Visitor report' }) });
+        if (response.ok) {
+          document.getElementById('report-btn').textContent = 'Thank you — reported';
+          document.getElementById('report-btn').disabled = true;
+        }
+      }
+    });
+
+    document.getElementById('lightbox').addEventListener('click', () => document.getElementById('lightbox').classList.remove('open'));
+  </script>
+</body>
+</html>

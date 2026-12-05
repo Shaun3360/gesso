@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#26241f">
+  <title>Gesso — Platform studio</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="unlocked-page gesso-admin-page">
+  <header class="site-nav admin-nav">
+    <a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <span class="admin-label">THE PLATFORM STUDIO</span>
+    <a href="/" class="auth-back-link">View Gesso ↗</a>
+  </header>
+
+  <main class="admin-main page-width">
+    <section class="admin-heading">
+      <span class="section-kicker">A VIEW FROM ABOVE</span>
+      <h1>Gesso, at a glance.</h1>
+      <p>A simple look at the artists, artworks and verified unlocks happening across the platform.</p>
+    </section>
+
+    <section class="admin-stats" aria-label="Platform metrics">
+      <article class="admin-stat"><span>Artists</span><strong id="total-artists">—</strong></article>
+      <article class="admin-stat"><span>Artworks</span><strong id="total-works">—</strong></article>
+      <article class="admin-stat"><span>Paid unlocks</span><strong id="total-unlocks">—</strong></article>
+      <article class="admin-stat admin-stat-featured"><span>Gross paid volume</span><strong id="total-volume">R0.00</strong><small>ZAR settled through Paystack</small></article>
+      <article class="admin-stat"><span>Payment processing fees</span><strong id="total-fees">R0.00</strong><small>Reported by Paystack</small></article>
+      <article class="admin-stat"><span>Gesso share</span><strong id="platform-cut">R0.00</strong><small>15% before payment fees</small></article>
+      <article class="admin-stat"><span>Artist share</span><strong id="artist-share">R0.00</strong><small>85% before payment fees</small></article>
+    </section>
+
+    <section class="admin-artists-section">
+      <div class="admin-table-heading"><div><span class="section-kicker">THE PEOPLE MAKING THE WORK</span><h2>Artists on Gesso</h2></div><span id="artist-count-label" class="admin-table-count"></span></div>
+      <div class="admin-table-wrap">
+        <table class="admin-table">
+          <thead><tr><th>Name</th><th>Email</th><th>Artist ID</th></tr></thead>
+          <tbody id="artist-table-body"><tr><td colspan="3">Loading artists…</td></tr></tbody>
+        </table>
+      </div>
+      <p id="admin-feedback" class="admin-feedback" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+
+  <script>
+    const currency = value => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(Number(value) || 0);
+    async function loadAdminData() {
+      const feedback = document.getElementById('admin-feedback');
+      try {
+        const response = await fetch('/api/admin-data', { headers: { Accept: 'application/json' } });
+        if (response.status === 401) { window.location.href = '/admin-login.html'; return; }
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Platform data could not be loaded.');
+        document.getElementById('total-artists').textContent = data.stats.totalArtists.toLocaleString();
+        document.getElementById('total-works').textContent = data.stats.totalWorks.toLocaleString();
+        document.getElementById('total-unlocks').textContent = data.stats.totalUnlocks.toLocaleString();
+        document.getElementById('total-volume').textContent = currency(data.stats.paidVolumeZar);
+        document.getElementById('total-fees').textContent = currency(data.stats.processorFeesZar);
+        document.getElementById('platform-cut').textContent = currency(data.stats.platformShareBeforeFeesZar);
+        document.getElementById('artist-share').textContent = currency(data.stats.artistShareBeforeFeesZar);
+        document.getElementById('artist-count-label').textContent = `${data.artists.length} registered`;
+
+        const tbody = document.getElementById('artist-table-body');
+        tbody.replaceChildren();
+        if (!data.artists.length) {
+          const row = document.createElement('tr');
+          const cell = document.createElement('td');
+          cell.colSpan = 3;
+          cell.textContent = 'No artists have joined yet.';
+          row.appendChild(cell);
+          tbody.appendChild(row);
+          return;
+        }
+        data.artists.forEach(artist => {
+          const row = document.createElement('tr');
+          [artist.name || 'Independent artist', artist.email, artist.id].forEach(value => {
+            const cell = document.createElement('td');
+            cell.textContent = String(value || '—');
+            row.appendChild(cell);
+          });
+          tbody.appendChild(row);
+        });
+      } catch (error) {
+        feedback.textContent = error.message;
+      }
+    }
+    loadAdminData();
+  </script>
+</body>
+</html>

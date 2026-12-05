@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f0e7">
+  <meta property="og:title" content="There's more to the art. | Gesso">
+  <meta property="og:description" content="Step inside the story, sketches and sounds behind this artwork.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <title>Gesso — Step inside the artwork</title>
+</head>
+<body class="unlocked-page artwork-gate-page">
+  <header class="site-nav gate-nav">
+    <a href="/" class="gesso-wordmark" aria-label="Gesso home"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <div class="gate-nav-actions">
+      <a href="collection.html">My collection</a>
+      <button id="share-btn" class="icon-text-button" type="button">Share <span aria-hidden="true">↗</span></button>
+    </div>
+  </header>
+
+  <main class="gate-main page-width">
+    <section class="gate-card">
+      <div class="gate-art-column">
+        <div class="gate-art-frame" id="gate-art-frame">
+          <div class="gate-art-placeholder" id="gate-art-placeholder"><span>✳</span></div>
+          <img id="work-image" alt="Artwork" hidden>
+        </div>
+        <div class="gate-art-caption"><span class="label-dot"></span><span>THE ARTWORK IS THE BEGINNING</span></div>
+      </div>
+
+      <div class="gate-copy-column">
+        <span class="section-kicker">YOU FOUND SOMETHING</span>
+        <h1 id="dynamic-title">Finding the artwork…</h1>
+        <p class="gate-byline" id="dynamic-byline"></p>
+        <p class="gate-intro">There's more to this piece than what you see on the wall. The artist has left a little something for you to discover.</p>
+
+        <div class="gate-includes" aria-label="Possible exclusive content">
+          <div class="gate-include" id="include-audio"><span class="include-icon">♫</span><span><strong>A note from the artist</strong><small>Hear the story in their own words</small></span><span class="include-status">Included</span></div>
+          <div class="gate-include" id="include-sketches"><span class="include-icon">▧</span><span><strong>Behind the canvas</strong><small>Sketches, studies and process images</small></span><span class="include-status">Included</span></div>
+          <div class="gate-include" id="include-video"><span class="include-icon">▷</span><span><strong>Inside the studio</strong><small>A closer look at how it came together</small></span><span class="include-status">Included</span></div>
+          <div class="gate-include" id="include-music"><span class="include-icon">♫</span><span><strong>The artist's soundtrack</strong><small>Music chosen for this piece</small></span><span class="include-status">Included</span></div>
+        </div>
+
+        <div class="gate-price-row">
+          <div><span class="price-kicker">UNLOCK THIS PRIVATE LAYER</span><div class="gate-price" id="gate-price">$3</div></div>
+          <span class="one-time-label">One-time unlock</span>
+        </div>
+        <button id="door" class="button button-dark gate-unlock-button" type="button">Step inside <span aria-hidden="true">↗</span></button>
+        <form id="checkout-email-panel" class="checkout-email-panel" hidden>
+          <label for="checkout-email">Where should Paystack send your receipt?</label>
+          <input id="checkout-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+          <p>Just for your payment receipt. This does not create a Gesso account.</p>
+          <button id="checkout-confirm-button" class="button button-dark" type="submit">Continue to secure payment <span aria-hidden="true">↗</span></button>
+          <button id="checkout-cancel-button" class="checkout-cancel-button" type="button">Not just yet</button>
+        </form>
+        <p class="gate-payment-note" id="payment-note">No Gesso account needed. Paystack asks for an email for your payment receipt.</p>
+        <a class="gate-back-link" href="/">← Back to Gesso</a>
+      </div>
+    </section>
+    <p class="gate-footnote">Gesso is a closer way to experience and support the people who make art.</p>
+  </main>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

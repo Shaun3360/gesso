@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f0e7">
+  <title>Gesso — Your collection</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="unlocked-page gesso-collection-page">
+  <header class="site-nav collection-nav">
+    <a href="/" class="gesso-wordmark" aria-label="Gesso home"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <nav class="site-nav-links" aria-label="Collection navigation">
+      <a href="/#featured">Discover art</a>
+      <a href="login.html" class="nav-artist-link">For artists <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="collection-main page-width">
+    <section class="collection-welcome">
+      <div class="collection-welcome-copy">
+        <span class="section-kicker">A LITTLE GALLERY OF YOUR OWN</span>
+        <h1>Look what<br><em>you've discovered.</em></h1>
+        <p>A personal collection of the artworks you've stepped inside. Every piece holds a story you chose to get closer to.</p>
+      </div>
+      <div class="collection-orbit" aria-hidden="true">
+        <div class="orbit-ring orbit-ring-one"></div>
+        <div class="orbit-ring orbit-ring-two"></div>
+        <div class="orbit-center">✳</div>
+        <span class="orbit-caption orbit-caption-top">YOUR EYE</span>
+        <span class="orbit-caption orbit-caption-bottom">YOUR COLLECTION</span>
+      </div>
+    </section>
+
+    <section class="collection-overview" aria-label="Collection overview">
+      <div class="collection-stat"><span class="collection-stat-number" id="collection-count">0</span><span>stories unlocked</span></div>
+      <div class="collection-stat"><span class="collection-stat-number" id="artist-count">0</span><span>artists discovered</span></div>
+      <div class="collection-stat-note">Collected moments.<br>Not just things.</div>
+    </section>
+
+    <section class="collection-milestone" aria-live="polite" aria-label="Your collection progress">
+      <div class="collection-milestone-copy">
+        <span class="section-kicker" id="milestone-title">YOUR FIRST LOOK IS WAITING</span>
+        <p id="milestone-copy">Your collection grows one curious moment at a time.</p>
+      </div>
+      <div class="milestone-progress-wrap">
+        <div class="milestone-progress-track"><span id="milestone-progress"></span></div>
+        <span id="milestone-next" class="milestone-next">Your first discovery is waiting</span>
+      </div>
+      <span class="milestone-stamp" aria-hidden="true">✳</span>
+    </section>
+
+    <section class="collection-library">
+      <div class="library-heading">
+        <div><span class="section-kicker">THE THINGS THAT STAY WITH YOU</span><h2>Your collection</h2></div>
+        <div class="collection-controls">
+          <div class="collection-tabs" role="group" aria-label="Filter collection">
+            <button class="collection-tab active" type="button" data-filter="all" aria-pressed="true">Everything</button>
+            <button class="collection-tab" type="button" data-filter="favourites" aria-pressed="false">♡ Favourites</button>
+          </div>
+          <label class="collection-search"><span aria-hidden="true">⌕</span><input id="collection-search" type="search" placeholder="Find a piece…" aria-label="Search your collection"></label>
+        </div>
+      </div>
+
+      <div id="collection-grid" class="collection-grid" aria-live="polite"></div>
+      <div id="empty-state" class="collection-empty" hidden>
+        <div class="empty-orbit" aria-hidden="true">✳</div>
+        <span class="section-kicker">EVERY COLLECTION STARTS SOMEWHERE</span>
+        <h2>Your first discovery<br><em>is out there.</em></h2>
+        <p>Visit a Gesso artwork, scan its little tag and unlock the story behind it. Your collection will start to take shape here.</p>
+        <a href="/#featured" class="button button-dark">Find something to love <span aria-hidden="true">↗</span></a>
+      </div>
+      <div id="no-results" class="collection-no-results" hidden>Nothing here yet. Try another search or switch back to Everything.</div>
+    </section>
+
+    <section class="save-collection-card" id="save-section">
+      <div class="save-collection-copy">
+        <span class="save-icon" aria-hidden="true">↗</span>
+        <div><span class="section-kicker">TAKE YOUR COLLECTION WITH YOU</span><h2>Keep your discoveries close.</h2><p>Add your email and we'll send you a private link to your collection. No account to create.</p></div>
+      </div>
+      <form id="save-email-form" class="save-collection-form">
+        <label class="sr-only" for="save-email">Email address</label>
+        <input type="email" id="save-email" placeholder="Your email address" autocomplete="email" required>
+        <button type="submit" class="button button-dark">Save my collection <span aria-hidden="true">↗</span></button>
+        <p id="save-feedback" class="save-feedback" aria-live="polite">Your email is only used to send your collection link.</p>
+      </form>
+    </section>
+  </main>
+
+  <footer class="site-footer page-width collection-footer">
+    <a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="34" height="34"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <span>There's more to the art.</span>
+    <div><a href="/#featured">Discover art</a><a href="login.html">Artist login</a></div>
+    <small>© 2026 Gesso</small>
+  </footer>
+
+  <script src="js/collection.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "gesso",
+  "version": "1.0.0",
+  "description": "The story beneath the surface",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "multer": "^2.5.0",
+    "paystack-api": "^2.0.6",
+    "pg": "^8.23.1",
+    "resend": "^6.42.0",
+    "stripe": "^23.1.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

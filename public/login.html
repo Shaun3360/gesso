@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f5f0e7">
+  <title>Gesso — Your artist studio</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="unlocked-page gesso-auth-page">
+  <header class="site-nav auth-nav">
+    <a href="/" class="gesso-wordmark" aria-label="Gesso home"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <a class="auth-back-link" href="/">Back to the gallery ↗</a>
+  </header>
+
+  <main class="auth-main page-width">
+    <div class="auth-art-panel" aria-hidden="true">
+      <div class="auth-art-orbit"></div>
+      <div class="auth-art-paper"><span class="auth-art-mark">✳</span><span class="auth-art-caption">MAKE ROOM<br>FOR THE STORY</span></div>
+      <span class="auth-art-note">A studio of your own.</span>
+    </div>
+    <section class="auth-card">
+      <span class="section-kicker">FOR THE PEOPLE WHO MAKE THE WORK</span>
+      <h1>Your studio<br><em>starts here.</em></h1>
+      <p>Manage your artworks, add the things that live behind them, and see how people are stepping inside.</p>
+      <form id="login-form" class="auth-form">
+        <label for="email">Your email address</label>
+        <input type="email" id="email" name="email" placeholder="you@example.com" autocomplete="email" required>
+        <button type="submit" class="button button-dark" id="login-submit">Email me a sign-in link ↗</button>
+        <p class="auth-feedback" id="login-feedback" role="status" aria-live="polite">We'll send you a private link. No password to remember.</p>
+      </form>
+      <div class="auth-separator"><span></span><small>YOUR ART, YOUR SPACE</small><span></span></div>
+      <p class="auth-footnote">Collectors don't need an account to unlock an artwork. This is your artist space.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer page-width auth-footer"><a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="30" height="30"><span>gesso<span class="wordmark-period">.</span></span></a><small>© 2026 Gesso</small></footer>
+
+  <script>
+    const form = document.getElementById('login-form');
+    const feedback = document.getElementById('login-feedback');
+    const button = document.getElementById('login-submit');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('signin') === 'expired') feedback.textContent = 'That sign-in link has expired. Send yourself a fresh one.';
+    if (params.get('signin') === 'invalid') feedback.textContent = 'That sign-in link is not valid. Please request another.';
+    if (params.get('signin') === 'error') feedback.textContent = 'We could not verify that link just now. Please try again.';
+
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!form.reportValidity()) return;
+      button.disabled = true;
+      button.textContent = 'Sending your link…';
+      feedback.textContent = '';
+      try {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ email: document.getElementById('email').value.trim() })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'We could not send your sign-in link.');
+        feedback.textContent = data.message || 'Check your inbox for your private sign-in link.';
+        if (data.developmentLink) {
+          const link = document.createElement('a');
+          link.href = data.developmentLink;
+          link.textContent = 'Open local sign-in link';
+          link.className = 'auth-development-link';
+          feedback.append(document.createTextNode(' '), link);
+        }
+      } catch (error) {
+        feedback.textContent = error.message;
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Email me a sign-in link ↗';
+      }
+    });
+  </script>
+</body>
+</html>

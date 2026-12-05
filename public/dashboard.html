@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gesso — Artist Dashboard</title>
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    /* Premium Loading Overlay */
+    #loading-overlay {
+      position: fixed; inset: 0; background: rgba(249, 248, 246, 0.85); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+      z-index: 9999; display: none; flex-direction: column; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.4s ease;
+    }
+    #loading-overlay.open { display: flex; opacity: 1; }
+    #loader-canvas { width: 300px; height: 300px; outline: none; }
+    .loading-text { font-family: 'Fraunces', Georgia, serif; font-size: 24px; color: var(--ink); margin-top: -20px; animation: pulseText 2s infinite ease-in-out; }
+    .loading-sub { font-size: 13px; color: var(--muted); margin-top: 8px; }
+    @keyframes pulseText { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+    
+    /* 3-Slot Upload Grid */
+    .slots-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 8px; }
+    .upload-slot {
+      aspect-ratio: 1; border: 2px dashed var(--line-strong); border-radius: 16px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: pointer; background: #fff; overflow: hidden; position: relative; transition: all 0.2s ease;
+    }
+    .upload-slot:hover { border-color: var(--ink); background: var(--bg); }
+    .upload-slot img { width: 100%; height: 100%; object-fit: cover; border-radius: 14px; }
+    .upload-slot span { font-size: 24px; color: var(--muted); margin-bottom: 4px; }
+    .upload-slot p { font-size: 10px; color: var(--muted); text-align: center; padding: 0 8px; }
+  </style>
+</head>
+<body class="unlocked-page">
+
+  <div id="loading-overlay">
+    <canvas id="loader-canvas"></canvas>
+    <div class="loading-text">Painting the canvas...</div>
+    <div class="loading-sub">Uploading your media to the cloud</div>
+  </div>
+
+  <header class="dash-header">
+    <a href="/" class="gesso-wordmark" aria-label="Gesso home"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <div class="dash-user">
+      <span class="eyebrow">YOUR STUDIO</span>
+      <span class="artist-name" id="header-artist-name">Loading...</span>
+      <div style="margin-top: 8px; display: flex; gap: 12px; justify-content: flex-end;">
+        <a href="store.html" class="btn-secondary" style="padding: 4px 8px; font-size: 10px; text-decoration: none;">Order Tags</a>
+        <button id="edit-profile-btn" class="btn-secondary" style="padding: 4px 8px; font-size: 10px;">Edit Profile</button>
+        <button id="logout-btn" style="background: none; border: none; color: var(--muted); font-size: 10px; cursor: pointer; text-decoration: underline;">Log out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <div class="dash-top">
+      <div>
+        <h1 class="dash-title">Your studio.</h1>
+        <p class="dash-sub">Your artworks, the stories behind them, and the people stepping inside.</p>
+      </div>
+      <button id="add-work-btn" class="btn-primary">＋ Add artwork</button>
+    </div>
+
+    <div class="dash-stats">
+      <div class="stat-card">
+        <span class="eyebrow">Estimated artist share</span>
+        <span class="dash-num" id="total-earnings">R0.00</span>
+        <span class="stat-note">85% of paid value, before payment fees</span>
+      </div>
+      <div class="stat-card">
+        <span class="eyebrow">Paid unlocks</span>
+        <span class="dash-num" id="total-unlocks">0</span>
+      </div>
+      <div class="stat-card">
+        <span class="eyebrow">Published artworks</span>
+        <span class="dash-num" id="total-tags">0</span>
+      </div>
+    </div>
+
+    <section class="earnings-breakdown" aria-label="How your earnings add up">
+      <div class="earnings-breakdown-heading">
+        <div><span class="eyebrow">THE NUMBERS, OUT IN THE OPEN</span><h2>How each unlock adds up.</h2></div>
+        <span class="earnings-breakdown-note">Verified payments only</span>
+      </div>
+      <div class="earnings-breakdown-grid">
+        <div><span>Gross paid volume</span><strong id="earnings-gross">R0.00</strong></div>
+        <div><span>Payment processing fees</span><strong id="earnings-fees">R0.00</strong></div>
+        <div><span>Gesso share · 15%</span><strong id="earnings-gesso">R0.00</strong></div>
+        <div><span>Artist share · 85%</span><strong id="earnings-artist">R0.00</strong></div>
+      </div>
+      <p>Shares are calculated from gross paid value, before processing fees. Fees are shown separately. These figures are an earnings breakdown, not an automatic artist payout.</p>
+    </section>
+
+    <div class="works-grid" id="works-grid"></div>
+  </main>
+
+  <!-- MODAL: PROFILE SETTINGS -->
+  <div id="profile-modal" class="modal">
+    <div class="modal-content">
+      <h2>Your artist profile</h2>
+      <p class="modal-sub">A small introduction for the people who discover your work.</p>
+      
+      <form id="profile-form" enctype="multipart/form-data">
+        <div class="form-group">
+          <label>Your Name</label>
+          <input type="text" name="name" id="profile-name" required>
+        </div>
+        
+        <div class="form-group">
+          <label>Bio</label>
+          <textarea name="bio" id="profile-bio" rows="4" style="width: 100%; padding: 12px; border: 1px solid var(--line-strong); border-radius: 12px; font-family: 'Inter', sans-serif; background: transparent; resize: vertical;"></textarea>
+        </div>
+
+        <div class="form-group file-upload">
+          <label>Profile Picture</label>
+          <input type="file" name="profileImage" accept="image/*" class="file-input">
+          <div class="upload-box" id="profile-box">Click to upload a profile photo</div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancel-profile-btn" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Save Profile</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ADD/EDIT WORK -->
+  <div id="modal" class="modal">
+    <div class="modal-content">
+      <h2 id="modal-title">Add an artwork</h2>
+      <p class="modal-sub">Give your work a little private layer. Share only what feels right.</p>
+      
+      <form id="work-form" enctype="multipart/form-data">
+        <input type="hidden" id="edit-id" value="">
+        
+        <div class="form-group">
+          <label>Artwork Title</label>
+          <input type="text" name="title" id="form-title" placeholder="e.g. The Weight of Light" required>
+        </div>
+        <div class="form-group">
+          <label>Medium & Year</label>
+          <input type="text" name="medium" id="form-medium" placeholder="e.g. Acrylic on canvas, 2025" required>
+        </div>
+        <div class="form-group">
+          <label>Price to unlock (USD $)</label>
+          <input type="number" name="price" id="form-price" value="3" min="1" step="1" required>
+          <p class="field-hint">Your price is set in USD. South African checkout converts it to Rand before the visitor pays.</p>
+        </div>
+        
+        <div class="form-group file-upload">
+          <label>Cover Image (Thumbnail)</label>
+          <input type="file" name="coverImage" accept="image/*" class="file-input">
+          <div class="upload-box" id="cover-box">Click to upload .jpg or .png</div>
+        </div>
+        <div class="form-group file-upload">
+          <label>Artist Voice Note (Audio)</label>
+          <input type="file" name="audio" accept="audio/*" class="file-input">
+          <div class="upload-box" id="audio-box">Click to upload .mp3 or .m4a</div>
+        </div>
+
+        <!-- NEW 3-SLOT UPLOAD -->
+        <div class="form-group">
+          <label>Sketches & Process (Up to 3)</label>
+          <div class="slots-grid" id="sketch-slots">
+            <div class="upload-slot" data-index="0"><span>+</span><p>Add Image</p></div>
+            <div class="upload-slot" data-index="1"><span>+</span><p>Add Image</p></div>
+            <div class="upload-slot" data-index="2"><span>+</span><p>Add Image</p></div>
+          </div>
+          <input type="file" id="sketch-input" accept="image/*" class="file-input">
+        </div>
+
+        <div class="form-group file-upload">
+          <label>Artist soundtrack (Optional)</label>
+          <input type="file" name="moodAudio" accept="audio/*" class="file-input">
+          <div class="upload-box" id="mood-box">Click to upload ambient background music</div>
+        </div>
+        <div class="form-group file-upload">
+          <label>Process Video (Optional)</label>
+          <input type="file" name="video" accept="video/*" class="file-input">
+          <div class="upload-box" id="video-box">Click to upload a video (Max 10 mins)</div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" id="cancel-btn" class="btn-secondary">Cancel</button>
+          <button type="submit" id="submit-btn" class="btn-primary">Publish</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: QR CODE -->
+  <div id="qr-modal" class="modal">
+    <div class="modal-content" style="text-align: center;">
+      <h2>Your Tag is Ready</h2>
+      <p class="modal-sub">Print this QR code and place it next to your artwork.</p>
+      <div style="background: white; padding: 24px; display: inline-block; border-radius: 16px; margin-bottom: 24px;">
+        <div id="qrcode"></div>
+      </div>
+      <p style="font-size: 12px; color: var(--muted); margin-bottom: 24px;" id="qr-link"></p>
+      <button type="button" id="close-qr-btn" class="btn-primary" style="width: 100%;">Done</button>
+    </div>
+  </div>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+    }
+  }
+  </script>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#26241f">
+  <title>Gesso — Admin access</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="unlocked-page gesso-admin-auth-page">
+  <main class="admin-auth-card">
+    <a href="/" class="gesso-wordmark" aria-label="Gesso home"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+    <span class="section-kicker">PRIVATE AREA</span>
+    <h1>Platform<br><em>control room.</em></h1>
+    <p>Sign in to manage Gesso.</p>
+    <form id="admin-login-form" class="auth-form">
+      <label for="password">Admin password</label>
+      <input type="password" id="password" placeholder="Your admin password" autocomplete="current-password" required>
+      <button type="submit" class="button button-dark">Enter admin <span aria-hidden="true">↗</span></button>
+      <p id="admin-feedback" class="auth-feedback" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <script>
+    document.getElementById('admin-login-form').addEventListener('submit', async event => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector('button[type="submit"]');
+      const feedback = document.getElementById('admin-feedback');
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/admin-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: document.getElementById('password').value })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Admin sign-in failed.');
+        window.location.href = '/admin-dashboard.html';
+      } catch (error) {
+        feedback.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

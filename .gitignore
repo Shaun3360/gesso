@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+!.env.example
+db.json
+public/uploads/*
+.DS_Store
+*.zip
