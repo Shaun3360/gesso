@@ -1,13 +1,115 @@
 const featuredGrid = document.getElementById('featured-grid');
-const heroArtImage = document.getElementById('hero-art-image');
-const heroArtFallback = document.getElementById('hero-art-fallback');
-const heroArtFrame = document.getElementById('hero-art-frame');
 
-function makeElement(tag, className, text) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
+// One known test upload (a mural used during development) is intentionally
+// excluded from homepage discovery. Delete this ID from the list once the
+// test artwork has been removed from the database, or add other test IDs here.
+const HOME_DISCOVERY_EXCLUDED_IDS = new Set(['1796559092758']);
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function formatUsd(value) {
+  const amount = Number(value);
+  return Number.isFinite(amount)
+    ? `$${amount.toFixed(amount % 1 ? 2 : 0)}`
+    : 'Unlock the private layer';
+}
+
+function createFreshCard(work, index) {
+  const card = element('article', `gh-fresh-card gh-fresh-card-${(index % 3) + 1}`);
+  const imageLink = element('a', 'gh-fresh-image');
+  imageLink.href = `index.html?id=${encodeURIComponent(work.id)}`;
+  imageLink.setAttribute('aria-label', `Step inside ${work.title || 'this artwork'}`);
+
+  if (work.coverImageUrl) {
+    const image = element('img');
+    image.src = work.coverImageUrl;
+    image.alt = `${work.title || 'Artwork'}${work.artist || work.artist_name ? ` by ${work.artist || work.artist_name}` : ''}`;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.addEventListener('error', () => {
+      image.remove();
+      imageLink.classList.add('gh-artwork-image-unavailable');
+      imageLink.append(element('span', 'gh-artwork-image-message', 'Artwork preview unavailable'));
+    }, { once: true });
+    imageLink.append(image);
+  } else {
+    imageLink.classList.add('gh-artwork-image-unavailable');
+    imageLink.append(element('span', 'gh-artwork-image-message', 'Artwork preview unavailable'));
+  }
+
+  const content = element('div', 'gh-fresh-content');
+  const meta = element('div', 'gh-fresh-meta');
+  meta.append(
+    element('span', '', work.medium || 'Original artwork'),
+    element('strong', '', formatUsd(work.price))
+  );
+  const title = element('h3', '', work.title || 'Untitled artwork');
+  const artist = element('p', 'gh-fresh-artist', `by ${work.artist || work.artist_name || 'an independent artist'}`);
+  const link = element('a', 'gh-fresh-link', 'Step inside');
+  link.href = `index.html?id=${encodeURIComponent(work.id)}`;
+  link.append(element('span', '', '↗'));
+  content.append(meta, title, artist, link);
+  card.append(imageLink, content);
+  return card;
+}
+
+function renderEmptyState() {
+  const empty = element('div', 'gh-fresh-empty');
+  const heading = element('h3', '', 'The next discovery is still being made.');
+  const copy = element('p', '', 'New artwork from Gesso artists will appear here. In the meantime, explore how a little curiosity can go a long way.');
+  const cta = element('a', 'gh-button gh-button-dark', 'How Gesso works');
+  cta.href = '#how';
+  empty.append(heading, copy, cta);
+  featuredGrid.replaceChildren(empty);
+}
+
+async function loadFreshWorks() {
+  if (!featuredGrid) return;
+  try {
+    const response = await fetch('/api/works', {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(`Could not load artwork (${response.status})`);
+    const records = await response.json();
+    const freshWorks = (Array.isArray(records) ? records : [])
+      .filter(work => !HOME_DISCOVERY_EXCLUDED_IDS.has(String(work.id)))
+      .filter(work => work.coverImageUrl)
+      .sort((a, b) => Number(b.id) - Number(a.id));
+
+    if (!freshWorks.length) {
+      renderEmptyState();
+      return;
+    }
+
+    featuredGrid.replaceChildren(...freshWorks.slice(0, 8).map(createFreshCard));
+  } catch (error) {
+    console.error('Gesso homepage artwork could not be loaded:', error);
+    const message = element('p', 'gh-fresh-error', 'The latest artwork could not load just now. Please try again in a moment.');
+    featuredGrid.replaceChildren(message);
+  }
+}
+
+function setupMobileMenu() {
+  const button = document.querySelector('.gh-menu-toggle');
+  const menu = document.getElementById('gh-mobile-menu');
+  if (!button || !menu) return;
+  button.addEventListener('click', () => {
+    const isOpen = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!isOpen));
+    button.setAttribute('aria-label', isOpen ? 'Open menu' : 'Close menu');
+    menu.hidden = isOpen;
+  });
+  menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => {
+    menu.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    button.setAttribute('aria-label', 'Open menu');
+  }));
 }
 
 function showPaymentReturnNotice() {
@@ -15,7 +117,7 @@ function showPaymentReturnNotice() {
   const messages = {
     'missing-reference': {
       title: 'Your payment may have gone through. Please don’t pay again.',
-      body: 'Gesso couldn’t reconnect the payment to the artwork. Keep your Paystack receipt reference and contact us so we can restore your access.'
+      body: 'Gesso could not reconnect the payment to the artwork. Keep your Paystack receipt reference and contact us so we can restore your access.'
     },
     'verification-error': {
       title: 'We’re having trouble confirming your payment.',
@@ -27,100 +129,17 @@ function showPaymentReturnNotice() {
     },
     'failed': {
       title: 'That payment wasn’t confirmed.',
-      body: 'The artwork hasn’t been unlocked. You can try again when you’re ready.'
+      body: 'The artwork has not been unlocked. You can try again when you’re ready.'
     }
   };
   const message = messages[status];
   if (!message) return;
-
-  const notice = makeElement('section', `payment-return-notice payment-return-${status}`);
+  const notice = element('section', 'gh-payment-notice');
   notice.setAttribute('role', 'alert');
-  notice.append(
-    makeElement('strong', '', message.title),
-    makeElement('p', '', message.body)
-  );
-  const main = document.querySelector('main');
-  if (main) main.prepend(notice);
+  notice.append(element('strong', '', message.title), element('p', '', message.body));
+  document.querySelector('main')?.prepend(notice);
 }
 
+setupMobileMenu();
 showPaymentReturnNotice();
-
-function formatUsd(value) {
-  const amount = Number(value);
-  return Number.isFinite(amount) ? `$${amount.toFixed(amount % 1 ? 2 : 0)}` : 'A small unlock';
-}
-
-function createFeaturedCard(work, index) {
-  const card = makeElement('article', `featured-card featured-card-${(index % 3) + 1}`);
-  const imageWrap = makeElement('a', 'featured-card-image');
-  imageWrap.href = `index.html?id=${encodeURIComponent(work.id)}`;
-  imageWrap.setAttribute('aria-label', `Discover ${work.title}`);
-
-  if (work.coverImageUrl) {
-    const image = makeElement('img', '');
-    image.src = work.coverImageUrl;
-    image.alt = `${work.title} by ${work.artist || 'the artist'}`;
-    image.loading = 'lazy';
-    imageWrap.appendChild(image);
-  } else {
-    imageWrap.classList.add('featured-art-fallback');
-    const mark = makeElement('span', 'featured-fallback-mark', '✳');
-    imageWrap.appendChild(mark);
-  }
-
-  const cardBody = makeElement('div', 'featured-card-body');
-  const cardTop = makeElement('div', 'featured-card-top');
-  const meta = makeElement('span', 'featured-card-meta', work.medium || 'Original artwork');
-  const price = makeElement('span', 'featured-card-price', formatUsd(work.price));
-  cardTop.append(meta, price);
-
-  const title = makeElement('h3', '', work.title || 'Untitled artwork');
-  const artist = makeElement('p', 'featured-card-artist', `by ${work.artist || 'an independent artist'}`);
-  const link = makeElement('a', 'featured-card-link', 'Step inside');
-  link.href = `index.html?id=${encodeURIComponent(work.id)}`;
-  link.innerHTML = 'Step inside <span aria-hidden="true">↗</span>';
-  cardBody.append(cardTop, title, artist, link);
-  card.append(imageWrap, cardBody);
-  return card;
-}
-
-function setHeroArtwork(work) {
-  if (!work || !work.coverImageUrl) return;
-  heroArtImage.src = work.coverImageUrl;
-  heroArtImage.alt = `${work.title || 'Featured artwork'}${work.artist ? ` by ${work.artist}` : ''}`;
-  heroArtImage.hidden = false;
-  heroArtFallback.hidden = true;
-  heroArtFrame.dataset.workId = work.id;
-}
-
-async function loadFeaturedWorks() {
-  try {
-    const response = await fetch('/api/works', { headers: { Accept: 'application/json' } });
-    if (!response.ok) throw new Error(`Could not load works (${response.status})`);
-    const works = await response.json();
-    const latest = Array.isArray(works)
-      ? works.slice().sort((a, b) => Number(b.id) - Number(a.id)).slice(0, 3)
-      : [];
-
-    if (latest.length) setHeroArtwork(latest.find(work => work.coverImageUrl) || latest[0]);
-    featuredGrid.replaceChildren();
-
-    if (!latest.length) {
-      const empty = makeElement('div', 'featured-empty');
-      empty.append(
-        makeElement('span', 'featured-empty-icon', '✳'),
-        makeElement('h3', '', 'The wall is getting ready.'),
-        makeElement('p', '', 'New artwork will find its way here soon. In the meantime, discover what Gesso is all about.')
-      );
-      featuredGrid.appendChild(empty);
-      return;
-    }
-
-    latest.forEach((work, index) => featuredGrid.appendChild(createFeaturedCard(work, index)));
-  } catch (error) {
-    console.error('Failed to load featured works:', error);
-    featuredGrid.replaceChildren(makeElement('p', 'featured-error', "The artworks couldn't be loaded just now. Please try again in a moment."));
-  }
-}
-
-loadFeaturedWorks();
+loadFreshWorks();
