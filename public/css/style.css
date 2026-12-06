@@ -1033,3 +1033,22 @@ html, body { font-family: var(--gesso-sans); }
   .earnings-breakdown-grid > div { padding: 11px; }
   .earnings-breakdown-grid strong { font-size: 18px; }
 }
+
+
+/* Payment return feedback: tell visitors what happened and prevent duplicate payments. */
+.payment-return-notice {
+  width: min(100% - 48px, 900px);
+  margin: 20px auto 0;
+  padding: 18px 22px;
+  border: 1px solid rgba(38,36,31,.12);
+  border-radius: 18px;
+  background: #fffdf9;
+  color: var(--gesso-ink, #26241f);
+  box-shadow: 0 12px 35px rgba(38,36,31,.06);
+}
+.payment-return-notice strong { display: block; font-size: 14px; }
+.payment-return-notice p { margin-top: 6px; color: #746c61; font-size: 12px; line-height: 1.65; }
+.payment-return-failed { border-color: rgba(177,139,84,.28); }
+@media (max-width: 520px) {
+  .payment-return-notice { width: calc(100% - 32px); padding: 15px 16px; }
+}

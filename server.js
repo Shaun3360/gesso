@@ -814,7 +814,10 @@ app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
       [reference, work.id, work.artist_id, email, Number(work.price), rate, rateDate, amountZarCents]
     );
 
-    const callbackUrl = `${appUrl(req)}/api/paystack/callback?reference=${encodeURIComponent(reference)}`;
+    // Paystack appends the transaction reference to callback_url itself.
+    // Do not pre-populate a ?reference= query parameter here: duplicate query
+    // keys can be parsed by Express as an array and break callback handling.
+    const callbackUrl = `${appUrl(req)}/api/paystack/callback`;
     const providerResponse = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
       headers: {
@@ -927,9 +930,24 @@ app.post('/api/paystack/webhook', async (req, res) => {
   }
 });
 
+function queryStringValues(value) {
+  const values = Array.isArray(value) ? value : [value];
+  return values
+    .filter(item => typeof item === 'string' && item.trim())
+    .map(item => item.trim());
+}
+
 app.get('/api/paystack/callback', async (req, res) => {
-  const reference = typeof req.query.reference === 'string' ? req.query.reference : '';
-  if (!reference) return res.redirect('/?payment=missing-reference');
+  // Paystack normally sends `reference`; accept `trxref` as a compatibility
+  // fallback and tolerate duplicate query keys from older checkout sessions.
+  const references = queryStringValues(req.query.reference);
+  const trxrefs = queryStringValues(req.query.trxref);
+  const reference = references.at(-1) || trxrefs.at(-1) || '';
+
+  if (!reference) {
+    console.warn('Paystack callback arrived without a transaction reference. Query keys:', Object.keys(req.query));
+    return res.redirect('/?payment=missing-reference');
+  }
 
   try {
     const paymentResult = await query('SELECT * FROM gesso_payments WHERE reference = $1 LIMIT 1', [reference]);

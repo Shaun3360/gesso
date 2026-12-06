@@ -10,6 +10,41 @@ function makeElement(tag, className, text) {
   return element;
 }
 
+function showPaymentReturnNotice() {
+  const status = new URLSearchParams(window.location.search).get('payment');
+  const messages = {
+    'missing-reference': {
+      title: 'Your payment may have gone through. Please don’t pay again.',
+      body: 'Gesso couldn’t reconnect the payment to the artwork. Keep your Paystack receipt reference and contact us so we can restore your access.'
+    },
+    'verification-error': {
+      title: 'We’re having trouble confirming your payment.',
+      body: 'Please don’t pay again yet. Keep your Paystack receipt and contact us so we can check the transaction.'
+    },
+    'not-found': {
+      title: 'We couldn’t find that checkout.',
+      body: 'Keep your Paystack receipt reference and contact us before trying another payment.'
+    },
+    'failed': {
+      title: 'That payment wasn’t confirmed.',
+      body: 'The artwork hasn’t been unlocked. You can try again when you’re ready.'
+    }
+  };
+  const message = messages[status];
+  if (!message) return;
+
+  const notice = makeElement('section', `payment-return-notice payment-return-${status}`);
+  notice.setAttribute('role', 'alert');
+  notice.append(
+    makeElement('strong', '', message.title),
+    makeElement('p', '', message.body)
+  );
+  const main = document.querySelector('main');
+  if (main) main.prepend(notice);
+}
+
+showPaymentReturnNotice();
+
 function formatUsd(value) {
   const amount = Number(value);
   return Number.isFinite(amount) ? `$${amount.toFixed(amount % 1 ? 2 : 0)}` : 'A small unlock';
