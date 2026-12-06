@@ -153,6 +153,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-artist-share span { max-width:250px; color:#4f5263; font-size:10px; line-height:1.55; }
 .gh-artist-copy .gh-artist-support { margin-top:15px; color:#fff; font-weight:700; }
 .gh-artist-copy .gh-button { margin-top:22px; }
+
 /* Gesso Art Trail — compact, image-led, and recognisably Gesso. */
 .gh-trail {
   padding: clamp(76px,9vw,118px) 0;
@@ -201,71 +202,169 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-trail-location-copy strong { font: 700 12px var(--gh-strong); }
 .gh-trail-location-copy small { color: var(--gh-muted); font-size: 10px; }
 .gh-trail-location-arrow { width: 19px; height: 19px; margin-left: auto; fill: none; stroke: var(--gh-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Art Trail photo composition — matched rotations, aspect ratios & overlap order */
 .gh-trail-collage {
   position: relative;
-  display: grid;
-  grid-template-columns: 1.05fr .9fr .9fr;
-  grid-template-rows: 170px 170px;
-  gap: 14px;
-  padding: 10px 18px 24px;
-  isolation: isolate;
+  width: 100%;
+  max-width: 700px;
+  aspect-ratio: 1 / 0.90;
+  margin: 0 auto 30px;
 }
+
 .gh-trail-collage::before {
   content: '';
   position: absolute;
-  z-index: -1;
-  width: 210px;
-  height: 210px;
-  right: 7%;
-  top: 10%;
+  z-index: 0;
+  width: 50%;
+  padding-bottom: 50%;
+  right: 15%;
+  top: 25%;
   border-radius: 50%;
-  background: rgba(217,240,74,.46);
+  background: rgba(217, 240, 74, .35);
+  filter: blur(2px);
 }
+
 .gh-trail-photo {
-  position: relative;
-  min-width: 0;
-  min-height: 0;
-  margin: 0;
-  overflow: hidden;
-  border: 7px solid #fff;
-  border-radius: 17px;
-  background: #d7d9d5;
-  box-shadow: 0 15px 34px rgba(25,25,28,.13);
-}
-.gh-trail-photo img { width: 100%; height: 100%; object-fit: cover; }
-.gh-trail-photo-main { grid-column: 1; grid-row: 1 / span 2; transform: rotate(-2.4deg); }
-.gh-trail-photo-installation { grid-column: 2; grid-row: 1; transform: rotate(2deg) translateY(5px); }
-.gh-trail-photo-exhibition { grid-column: 3; grid-row: 1 / span 2; transform: rotate(1.8deg); }
-.gh-trail-photo-memory { grid-column: 2; grid-row: 2; transform: rotate(-2deg) translateY(-2px); }
-.gh-trail-photo-label {
   position: absolute;
-  left: 10px;
-  bottom: 10px;
-  padding: 8px 10px;
-  border-radius: 5px;
-  background: var(--gh-lime);
-  color: var(--gh-ink);
-  font: 700 8px var(--gh-strong);
-  letter-spacing: .1em;
+  box-sizing: border-box;
+  padding: 8px;
+  overflow: visible;
+  border: 1px solid rgba(25, 25, 28, .10);
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 13px 28px rgba(25, 25, 28, .15), 0 2px 5px rgba(25, 25, 28, .07);
+  transform-origin: center center;
 }
-.gh-trail-photo-label-memory { background: rgba(255,255,255,.94); }
+
+.gh-trail-photo img {
+  display: block;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 1px;
+  background: #ececf0;
+}
+
+/* 1. Top Left — Highest layer (4), counter-clockwise tilt */
+.gh-trail-photo-main {
+  top: 0;
+  left: 0;
+  width: 50%;
+  z-index: 4;
+  transform: rotate(-7deg);
+}
+.gh-trail-photo-main img { aspect-ratio: 4 / 3.45; }
+
+/* 2. Top Right — Layer (3), tilted further to the right */
+.gh-trail-photo-installation {
+  top: 6%;
+  right: 0;
+  width: 49%;
+  z-index: 3;
+  transform: rotate(8deg);
+}
+.gh-trail-photo-installation img { aspect-ratio: 16 / 10.2; }
+
+/* 3. Bottom Left — Lowest layer (1), clockwise tilt, tucked under top-left & bottom-right */
+.gh-trail-photo-exhibition {
+  top: 45%;
+  left: 1%;
+  width: 54%;
+  z-index: 1;
+  transform: rotate(2.5deg);
+}
+.gh-trail-photo-exhibition img { aspect-ratio: 4 / 3.15; }
+
+/* 4. Bottom Right — Layer (2), tilted right, behind top-right but in front of bottom-left */
+.gh-trail-photo-memory {
+  top: 39%;
+  right: 1%;
+  width: 46.5%;
+  z-index: 2;
+  transform: rotate(4deg);
+}
+.gh-trail-photo-memory img { aspect-ratio: 1 / 1.03; }
+
+.gh-trail-photo-label,
+.gh-trail-photo-label-memory {
+  position: absolute;
+  z-index: 5;
+  right: auto;
+  bottom: 15px;
+  left: 15px;
+  max-width: calc(100% - 30px);
+  padding: 7px 9px;
+  overflow: hidden;
+  border: 1px solid rgba(25, 25, 28, .08);
+  border-radius: 2px;
+  background: var(--gh-lime, #D9F04A);
+  color: var(--gh-ink, #19191C);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+  font: 700 7px/1.1 var(--gh-strong, 'Space Grotesk', sans-serif);
+  letter-spacing: .105em;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Hide the original label on the bottom right */
+.gh-trail-photo-memory .gh-trail-photo-label-memory {
+  display: none !important;
+}
+
+/* Add the label to the bottom left photo via pseudo-element */
+.gh-trail-photo-exhibition::after {
+  content: 'A DAY FULL OF ART';
+  position: absolute;
+  z-index: 5;
+  right: auto;
+  bottom: 15px;
+  left: 15px;
+  max-width: calc(100% - 30px);
+  padding: 7px 9px;
+  overflow: hidden;
+  border: 1px solid rgba(25, 25, 28, .08);
+  border-radius: 2px;
+  background: #fff;
+  color: var(--gh-ink, #19191C);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
+  font: 700 7px/1.1 var(--gh-strong, 'Space Grotesk', sans-serif);
+  letter-spacing: .105em;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "4 Discoveries" Pill positioned on the bottom right */
 .gh-trail-discovery-stamp {
   position: absolute;
-  z-index: 2;
-  right: 2px;
-  bottom: 2px;
+  z-index: 10;
+  bottom: 6%;
+  right: 1%;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 14px;
-  border: 2px solid var(--gh-ink);
+  padding: 10px 15px;
+  border: 2px solid var(--gh-ink, #19191C);
   border-radius: 999px;
-  background: var(--gh-lime);
-  color: var(--gh-ink);
+  background: var(--gh-lime, #D9F04A);
+  color: var(--gh-ink, #19191C);
+  box-shadow: 0 5px 14px rgba(25, 25, 28, .13);
   transform: rotate(3deg);
+  pointer-events: none;
 }
-.gh-trail-discovery-stamp strong { font: 700 21px/.9 var(--gh-strong); letter-spacing: -.06em; }
-.gh-trail-discovery-stamp span { max-width: 48px; font: 700 7px/1.1 var(--gh-strong); letter-spacing: .1em; }
+
+.gh-trail-discovery-stamp strong {
+  font: 700 21px/.9 var(--gh-strong, 'Space Grotesk', sans-serif);
+  letter-spacing: -.06em;
+}
+
+.gh-trail-discovery-stamp span {
+  max-width: 52px;
+  font: 700 7px/1.1 var(--gh-strong, 'Space Grotesk', sans-serif);
+  letter-spacing: .1em;
+}
+
 .gh-trail-cta {
   display: flex;
   align-items: center;
@@ -379,16 +478,19 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-trail-head { align-items:stretch; flex-direction:column; gap:20px; margin-bottom:22px; }
   .gh-trail-intro h2 { font-size:clamp(42px,10.5vw,56px); }
   .gh-trail-intro > p:last-child { max-width:390px; margin-top:12px; font-size:13px; }
-  .gh-trail-location { align-self:flex-start; min-width:min(100%,255px); padding:10px 13px; }
-  .gh-trail-collage { grid-template-columns:1fr 1fr; grid-template-rows:145px 145px 128px; gap:9px; padding:5px 8px 19px; }
-  .gh-trail-collage::before { width:135px; height:135px; right:8%; top:7%; }
-  .gh-trail-photo { border-width:5px; border-radius:13px; }
-  .gh-trail-photo-main { grid-column:1; grid-row:1 / span 2; transform:rotate(-2deg); }
-  .gh-trail-photo-installation { grid-column:2; grid-row:1; transform:rotate(2deg); }
-  .gh-trail-photo-exhibition { grid-column:2; grid-row:2; transform:rotate(1.5deg); }
-  .gh-trail-photo-memory { grid-column:1 / span 2; grid-row:3; transform:rotate(-.7deg); }
+  
+  /* Mobile adjustments — exact match to reference screen */
+  .gh-trail-location { align-self: stretch; width: 100%; min-width: 0; padding:10px 13px; }
+  .gh-trail-collage { max-width: 100%; margin-bottom: 20px; aspect-ratio: 1 / 0.92; }
+  .gh-trail-photo-main { top: 0; left: 0; width: 50%; transform: rotate(-7deg); }
+  .gh-trail-photo-installation { top: 6%; right: 0; width: 49%; transform: rotate(8deg); }
+  .gh-trail-photo-exhibition { top: 45%; left: 1%; width: 54%; transform: rotate(2.5deg); }
+  .gh-trail-photo-memory { top: 39%; right: 1%; width: 46.5%; transform: rotate(4deg); }
+  
   .gh-trail-photo-label { left:7px; bottom:7px; padding:6px 8px; font-size:7px; }
-  .gh-trail-discovery-stamp { right:-2px; bottom:3px; padding:8px 11px; }
+  .gh-trail-photo-exhibition::after { left: 7px; bottom: 7px; padding: 6px 8px; font-size: 7px; }
+  
+  .gh-trail-discovery-stamp { bottom: 5%; right: 1%; padding:8px 11px; }
   .gh-trail-discovery-stamp strong { font-size:18px; }
   .gh-trail-cta { align-items:stretch; flex-direction:column; gap:18px; margin-top:17px; padding:20px; border-radius:19px; }
   .gh-trail-cta-copy strong { font-size:23px; }
@@ -408,10 +510,10 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-step-card { grid-template-columns:.82fr 1.18fr; }
   .gh-step-bottom { padding:14px; }
   .gh-fresh-track { grid-auto-columns:minmax(84vw,1fr); }
-}
-@media (max-width:390px) {
   .gh-trail-intro h2 { font-size:41px; }
-  .gh-trail-collage { grid-template-rows:128px 128px 116px; gap:8px; padding-inline:4px; }
+  .gh-trail-photo { padding: 7px; }
+  .gh-trail-photo-label { bottom: 12px; left: 12px; font-size: 6px; }
+  .gh-trail-photo-exhibition::after { bottom: 12px; left: 12px; font-size: 6px; }
   .gh-trail-cta { padding:17px; }
   .gh-trail-cta-copy strong { font-size:21px; }
 }
@@ -439,152 +541,3 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-hero-note-card { background:var(--gh-signal, #D9F04A); }
 .gh-brand img { width:31px; height:31px; }
 @media (max-width:760px) { .gh-artist { padding:78px 0; } }
-
-/* Art Trail polish: printed-photo collage and full-width mobile place strip. */
-.gh-trail-collage {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: auto;
-  align-items: center;
-  gap: 0;
-  min-height: 0;
-  padding: 22px clamp(12px, 3vw, 36px) 34px;
-}
-
-.gh-trail-photo {
-  box-sizing: border-box;
-  width: calc(100% + 18px);
-  min-height: 0;
-  padding: 8px 8px 29px;
-  overflow: visible;
-  border: 1px solid rgba(25, 25, 28, .09);
-  border-radius: 3px;
-  background: #fff;
-  box-shadow: 0 13px 28px rgba(25, 25, 28, .16), 0 2px 5px rgba(25, 25, 28, .08);
-}
-
-.gh-trail-photo img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  border-radius: 1px;
-  background: #ececf0;
-}
-
-.gh-trail-photo-main {
-  grid-column: 1;
-  grid-row: 1;
-  z-index: 1;
-  transform: rotate(-3.2deg) translateY(8px);
-}
-
-.gh-trail-photo-installation {
-  grid-column: 2;
-  grid-row: 1;
-  z-index: 3;
-  margin-left: -18px;
-  transform: rotate(2.8deg) translateY(-9px);
-}
-
-.gh-trail-photo-exhibition {
-  grid-column: 3;
-  grid-row: 1;
-  z-index: 2;
-  margin-left: -18px;
-  transform: rotate(-1.8deg) translateY(10px);
-}
-
-.gh-trail-photo-memory {
-  grid-column: 4;
-  grid-row: 1;
-  z-index: 4;
-  margin-left: -18px;
-  transform: rotate(3.5deg) translateY(-5px);
-}
-
-.gh-trail-photo-label,
-.gh-trail-photo-label-memory {
-  right: 8px;
-  bottom: 8px;
-  left: 9px;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: #19191c;
-  font-size: 7px;
-  line-height: 1.15;
-  letter-spacing: .11em;
-}
-
-@media (max-width: 760px) {
-  .gh-trail-location {
-    align-self: stretch;
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    padding: 11px 15px;
-  }
-
-  .gh-trail-collage {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto auto;
-    align-items: start;
-    padding: 14px 11px 29px;
-  }
-
-  .gh-trail-photo {
-    width: calc(100% + 14px);
-    padding: 7px 7px 27px;
-  }
-
-  .gh-trail-photo-main {
-    grid-column: 1;
-    grid-row: 1;
-    margin: 0;
-    transform: rotate(-3deg) translateY(5px);
-  }
-
-  .gh-trail-photo-installation {
-    grid-column: 2;
-    grid-row: 1;
-    margin-left: -14px;
-    transform: rotate(2.7deg) translateY(14px);
-  }
-
-  .gh-trail-photo-exhibition {
-    grid-column: 1;
-    grid-row: 2;
-    margin: -13px 0 0 2px;
-    transform: rotate(2deg) translateY(3px);
-  }
-
-  .gh-trail-photo-memory {
-    grid-column: 2;
-    grid-row: 2;
-    margin: -24px 0 0 -14px;
-    transform: rotate(-2.2deg) translateY(10px);
-  }
-
-  .gh-trail-photo-label,
-  .gh-trail-photo-label-memory {
-    right: 7px;
-    bottom: 7px;
-    left: 8px;
-    font-size: 6.5px;
-  }
-
-  .gh-trail-discovery-stamp {
-    right: -1px;
-    bottom: 0;
-  }
-}
-
-@media (max-width: 390px) {
-  .gh-trail-location { padding: 10px 13px; }
-  .gh-trail-collage { padding-right: 8px; padding-left: 8px; }
-  .gh-trail-photo { width: calc(100% + 12px); padding: 6px 6px 25px; }
-  .gh-trail-photo-installation,
-  .gh-trail-photo-memory { margin-left: -12px; }
-}
