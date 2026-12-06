@@ -201,28 +201,49 @@
       </div>
     </section>
 
-    <section class="gh-trail">
-      <div class="gh-wrap gh-trail-grid">
-        <div class="gh-trail-copy">
-          <p class="gh-section-kicker">THE GESSO ART TRAIL</p>
-          <h2>Collected moments.<br><em>Not just things.</em></h2>
-          <p>The painting you found. The artist you listened to. The work you keep thinking about on the way home.</p>
-          <p>Save the artworks you unlock. Come back to their stories. And, when you want to, share the discoveries that stayed with you.</p>
-          <a class="gh-button gh-button-light" href="collection.html">Explore the Art Trail <span aria-hidden="true">↗</span></a>
-          <span class="gh-trail-small">The artwork stays at the centre. The memories are yours to add.</span>
+    <section class="gh-trail" id="art-trail" aria-labelledby="gh-trail-title">
+      <div class="gh-wrap gh-trail-inner">
+        <div class="gh-trail-head">
+          <div class="gh-trail-intro">
+            <p class="gh-section-kicker">THE GESSO ART TRAIL</p>
+            <h2 id="gh-trail-title">Collected moments.<br><em>Not just things.</em></h2>
+            <p>Save the art you unlock. Remember where you found it. Share what stayed with you.</p>
+          </div>
+          <div class="gh-trail-location" aria-label="Example trail: Cape Town, three places, four discoveries">
+            <span class="gh-trail-location-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M20 10.2c0 5.2-8 11-8 11s-8-5.8-8-11a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+            </span>
+            <span class="gh-trail-location-copy"><strong>Cape Town</strong><small>3 places · 4 discoveries</small></span>
+            <svg class="gh-trail-location-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg>
+          </div>
         </div>
-        <div class="gh-trail-board" aria-label="Illustrative Gesso collection with artworks and a visit memory">
-          <div class="gh-board-top"><span>MY GESSO ART TRAIL</span><span>AN EXAMPLE COLLECTION</span></div>
-          <div class="gh-board-art-grid">
-            <figure class="gh-board-art gh-board-art-main"><img src="https://cdn.sanity.io/images/cxgd3urn/production/7148f992ca6b6e08685e9ee3e470555b515a3ab5-1260x841.jpg" alt="A colourful contemporary artwork in a gallery" loading="lazy"><figcaption><strong>The one that stayed</strong><span>Contemporary painting</span></figcaption></figure>
-            <figure class="gh-board-art"><img src="https://d2u3kfwd92fzu7.cloudfront.net/asset/cms/Art_Basel_Katharina_Grosse_Hans_Ulrich_Obrist_Conversations_5-1.jpg" alt="A monumental immersive art installation" loading="lazy"><figcaption><strong>Inside the colour</strong><span>Immersive installation</span></figcaption></figure>
-            <figure class="gh-board-art"><img src="https://cdn.sanity.io/images/cxgd3urn/production/7148f992ca6b6e08685e9ee3e470555b515a3ab5-1260x841.jpg" alt="Visitors discovering artwork at an exhibition" loading="lazy"><figcaption><strong>A new perspective</strong><span>Gallery discovery</span></figcaption></figure>
+
+        <div class="gh-trail-collage" aria-label="A sample collection of artwork and exhibition memories">
+          <figure class="gh-trail-photo gh-trail-photo-main">
+            <img src="https://cdn.sanity.io/images/cxgd3urn/production/7148f992ca6b6e08685e9ee3e470555b515a3ab5-1260x841.jpg" alt="Colourful contemporary artwork discovered at an exhibition" loading="lazy" onerror="this.closest('figure').classList.add('image-unavailable')">
+            <span class="gh-trail-photo-label">THE ONE THAT STAYED</span>
+          </figure>
+          <figure class="gh-trail-photo gh-trail-photo-installation">
+            <img src="https://d2u3kfwd92fzu7.cloudfront.net/asset/cms/Art_Basel_Katharina_Grosse_Hans_Ulrich_Obrist_Conversations_5-1.jpg" alt="Immersive colour-filled contemporary art installation" loading="lazy" onerror="this.closest('figure').classList.add('image-unavailable')">
+          </figure>
+          <figure class="gh-trail-photo gh-trail-photo-exhibition">
+            <img src="https://images.squarespace-cdn.com/content/v1/5963d44e03596ece54830d99/1757439887148-R0C7EKE7H5BDX6S6ZDGX/ArmenianMus_SerjTankianArtExhibit_033.jpg" alt="Visitors looking closely at an artwork in an exhibition" loading="lazy" onerror="this.closest('figure').classList.add('image-unavailable')">
+          </figure>
+          <figure class="gh-trail-photo gh-trail-photo-memory">
+            <img src="https://static.wixstatic.com/media/ae5a7c_c158add86cff4d3fa3d0dda9ca2e5f57~mv2.jpg/v1/fill/w_980%2Ch_933%2Cal_c%2Cq_85%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/ae5a7c_c158add86cff4d3fa3d0dda9ca2e5f57~mv2.jpg" alt="Friends enjoying an art exhibition together" loading="lazy" onerror="this.closest('figure').classList.add('image-unavailable')">
+            <span class="gh-trail-photo-label gh-trail-photo-label-memory">A DAY FULL OF ART</span>
+          </figure>
+          <span class="gh-trail-discovery-stamp"><strong>4</strong><span>DISCOVERIES</span></span>
+        </div>
+
+        <div class="gh-trail-cta">
+          <div class="gh-trail-cta-brand">
+            <span class="gh-trail-reveal-mark" aria-hidden="true">
+              <svg viewBox="0 0 64 64"><path d="M10 25V10h15M39 10h15v15M54 39v15H39M25 54H10V39"/><path class="gh-trail-reveal-inner" d="M25 25h14v14H25z"/></svg>
+            </span>
+            <span class="gh-trail-cta-copy"><strong>The Gesso Art Trail</strong><small>Discover. Collect. Share.</small></span>
           </div>
-          <div class="gh-board-memory">
-            <img src="https://static.wixstatic.com/media/ae5a7c_c158add86cff4d3fa3d0dda9ca2e5f57~mv2.jpg/v1/fill/w_980%2Ch_933%2Cal_c%2Cq_85%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/ae5a7c_c158add86cff4d3fa3d0dda9ca2e5f57~mv2.jpg" alt="Friends at an art exhibition" loading="lazy">
-            <div><span>OPTIONAL VISIT MEMORY</span><strong>A day full of art.</strong><small>Add a place, a photo or a note — only if you want to.</small></div>
-          </div>
-          <p class="gh-board-note">A glimpse of where the Gesso Art Trail can go.</p>
+          <a class="gh-trail-cta-link" href="/collection.html">Explore your collection <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></a>
         </div>
       </div>
     </section>

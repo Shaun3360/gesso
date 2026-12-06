@@ -153,30 +153,155 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-artist-share span { max-width:250px; color:#4f5263; font-size:10px; line-height:1.55; }
 .gh-artist-copy .gh-artist-support { margin-top:15px; color:#fff; font-weight:700; }
 .gh-artist-copy .gh-button { margin-top:22px; }
-.gh-trail { padding:112px 0; background:var(--gh-ink); color:#fff; }
-.gh-trail-grid { display:grid; grid-template-columns:.8fr 1.2fr; align-items:center; gap:8%; }
-.gh-trail-copy h2 { margin-top:18px; }
-.gh-trail-copy h2 { color:#fff; }
-.gh-trail-copy h2 em { color:var(--gh-lime); }
-.gh-trail-copy > p:not(.gh-section-kicker) { margin-top:16px; color:#d1d1d6; font-size:12px; line-height:1.8; }
-.gh-trail-copy .gh-button { margin-top:22px; }
-.gh-trail-small { display:block; max-width:340px; margin-top:14px; color:#c7c7cd; font-size:9px; line-height:1.5; }
-.gh-trail-board { min-width:0; padding:20px; border:1px solid rgba(23,25,37,.08); border-radius:23px; background:white; box-shadow:0 24px 65px rgba(43,43,96,.13); transform:rotate(1deg); }
-.gh-board-top { display:flex; align-items:center; justify-content:space-between; gap:12px; color:#65697b; font:700 8px var(--gh-strong); letter-spacing:.12em; }
-.gh-board-art-grid { display:grid; grid-template-columns:1.1fr .9fr; grid-template-rows:125px 125px; gap:10px; margin:16px 0; }
-.gh-board-art { min-width:0; margin:0; overflow:hidden; border-radius:11px; background:#e2e1d8; }
-.gh-board-art-main { grid-row:span 2; }
-.gh-board-art img { width:100%; height:calc(100% - 42px); object-fit:cover; }
-.gh-board-art figcaption { display:grid; gap:3px; padding:7px 9px; }
-.gh-board-art figcaption strong { color:var(--gh-ink); font:600 10px var(--gh-strong); }
-.gh-board-art figcaption span { color:#77798a; font-size:8px; }
-.gh-board-memory { display:flex; align-items:center; gap:12px; padding:11px; border-radius:13px; background:rgba(41,46,255,.08); border-left:3px solid var(--gh-lime); }
-.gh-board-memory img { width:65px; height:65px; flex:0 0 65px; border-radius:9px; object-fit:cover; }
-.gh-board-memory div { display:grid; gap:4px; min-width:0; }
-.gh-board-memory div span { color:var(--gh-blue); font:700 7px var(--gh-strong); letter-spacing:.1em; }
-.gh-board-memory div strong { color:var(--gh-ink); font:400 19px var(--gh-display); }
-.gh-board-memory div small { color:#696d80; font-size:8px; line-height:1.4; }
-.gh-board-note { margin-top:12px; color:#74778a; text-align:right; font-size:8px; }
+/* Gesso Art Trail — compact, image-led, and recognisably Gesso. */
+.gh-trail {
+  padding: clamp(76px,9vw,118px) 0;
+  background: var(--gh-paper);
+  color: var(--gh-ink);
+  overflow: hidden;
+}
+.gh-trail-inner { max-width: 1080px; }
+.gh-trail-head {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 36px;
+  margin-bottom: 34px;
+}
+.gh-trail-intro { max-width: 650px; }
+.gh-trail-intro h2 {
+  margin: 15px 0 0;
+  color: var(--gh-ink);
+  font: 400 clamp(43px,5.2vw,68px)/.99 var(--gh-display);
+  letter-spacing: -.05em;
+}
+.gh-trail-intro h2 em { color: var(--gh-blue); font-weight: 400; }
+.gh-trail-intro > p:last-child {
+  max-width: 460px;
+  margin: 15px 0 0;
+  color: var(--gh-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.gh-trail-location {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 255px;
+  padding: 13px 16px;
+  border: 1px solid var(--gh-line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--gh-ink);
+  box-shadow: 0 8px 26px rgba(25,25,28,.055);
+}
+.gh-trail-location-icon { display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 38px; border-radius: 50%; background: rgba(41,46,255,.09); color: var(--gh-blue); }
+.gh-trail-location-icon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gh-trail-location-copy { display: grid; gap: 3px; min-width: 0; }
+.gh-trail-location-copy strong { font: 700 12px var(--gh-strong); }
+.gh-trail-location-copy small { color: var(--gh-muted); font-size: 10px; }
+.gh-trail-location-arrow { width: 19px; height: 19px; margin-left: auto; fill: none; stroke: var(--gh-ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gh-trail-collage {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.05fr .9fr .9fr;
+  grid-template-rows: 170px 170px;
+  gap: 14px;
+  padding: 10px 18px 24px;
+  isolation: isolate;
+}
+.gh-trail-collage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 210px;
+  height: 210px;
+  right: 7%;
+  top: 10%;
+  border-radius: 50%;
+  background: rgba(217,240,74,.46);
+}
+.gh-trail-photo {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 7px solid #fff;
+  border-radius: 17px;
+  background: #d7d9d5;
+  box-shadow: 0 15px 34px rgba(25,25,28,.13);
+}
+.gh-trail-photo img { width: 100%; height: 100%; object-fit: cover; }
+.gh-trail-photo-main { grid-column: 1; grid-row: 1 / span 2; transform: rotate(-2.4deg); }
+.gh-trail-photo-installation { grid-column: 2; grid-row: 1; transform: rotate(2deg) translateY(5px); }
+.gh-trail-photo-exhibition { grid-column: 3; grid-row: 1 / span 2; transform: rotate(1.8deg); }
+.gh-trail-photo-memory { grid-column: 2; grid-row: 2; transform: rotate(-2deg) translateY(-2px); }
+.gh-trail-photo-label {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--gh-lime);
+  color: var(--gh-ink);
+  font: 700 8px var(--gh-strong);
+  letter-spacing: .1em;
+}
+.gh-trail-photo-label-memory { background: rgba(255,255,255,.94); }
+.gh-trail-discovery-stamp {
+  position: absolute;
+  z-index: 2;
+  right: 2px;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 2px solid var(--gh-ink);
+  border-radius: 999px;
+  background: var(--gh-lime);
+  color: var(--gh-ink);
+  transform: rotate(3deg);
+}
+.gh-trail-discovery-stamp strong { font: 700 21px/.9 var(--gh-strong); letter-spacing: -.06em; }
+.gh-trail-discovery-stamp span { max-width: 48px; font: 700 7px/1.1 var(--gh-strong); letter-spacing: .1em; }
+.gh-trail-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  margin-top: 24px;
+  padding: 24px 28px;
+  border-radius: 22px;
+  background: var(--gh-ink);
+  color: #fff;
+}
+.gh-trail-cta-brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.gh-trail-reveal-mark { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; border: 1px solid rgba(217,240,74,.38); border-radius: 14px; background: rgba(217,240,74,.1); }
+.gh-trail-reveal-mark svg { width: 31px; height: 31px; fill: none; stroke: var(--gh-lime); stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
+.gh-trail-reveal-mark .gh-trail-reveal-inner { stroke-width: 2; }
+.gh-trail-cta-copy { display: grid; gap: 5px; }
+.gh-trail-cta-copy strong { font: 400 25px/1.05 var(--gh-display); letter-spacing: -.025em; }
+.gh-trail-cta-copy small { color: rgba(255,255,255,.7); font: 600 10px var(--gh-strong); letter-spacing: .06em; }
+.gh-trail-cta-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 21px;
+  border: 1px solid var(--gh-lime);
+  border-radius: 999px;
+  background: var(--gh-lime);
+  color: var(--gh-ink);
+  text-decoration: none;
+  font: 700 11px var(--gh-strong);
+  white-space: nowrap;
+  transition: transform .2s ease, background .2s ease;
+}
+.gh-trail-cta-link:hover { transform: translateY(-2px); background: #e5f77b; }
+.gh-trail-cta-link svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .gh-closing { padding:112px 0 118px; background:var(--gh-ink); color:white; text-align:center; }
 .gh-closing-inner { display:grid; justify-items:center; }
 .gh-closing .gh-section-kicker { color:var(--gh-lime); justify-content:center; }
@@ -250,11 +375,24 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-artist-grid { grid-template-columns:1fr; gap:30px; }
   .gh-artist-photo { min-height:360px; }
   .gh-artist-copy > p:not(.gh-section-kicker) { font-size:12px; }
-  .gh-trail { padding:80px 0; }
-  .gh-trail-grid { grid-template-columns:1fr; gap:30px; }
-  .gh-trail-board { transform:none; padding:14px; }
-  .gh-board-art-grid { grid-template-rows:115px 115px; gap:8px; }
-  .gh-board-memory img { width:56px; height:56px; flex-basis:56px; }
+  .gh-trail { padding:78px 0 84px; }
+  .gh-trail-head { align-items:stretch; flex-direction:column; gap:20px; margin-bottom:22px; }
+  .gh-trail-intro h2 { font-size:clamp(42px,10.5vw,56px); }
+  .gh-trail-intro > p:last-child { max-width:390px; margin-top:12px; font-size:13px; }
+  .gh-trail-location { align-self:flex-start; min-width:min(100%,255px); padding:10px 13px; }
+  .gh-trail-collage { grid-template-columns:1fr 1fr; grid-template-rows:145px 145px 128px; gap:9px; padding:5px 8px 19px; }
+  .gh-trail-collage::before { width:135px; height:135px; right:8%; top:7%; }
+  .gh-trail-photo { border-width:5px; border-radius:13px; }
+  .gh-trail-photo-main { grid-column:1; grid-row:1 / span 2; transform:rotate(-2deg); }
+  .gh-trail-photo-installation { grid-column:2; grid-row:1; transform:rotate(2deg); }
+  .gh-trail-photo-exhibition { grid-column:2; grid-row:2; transform:rotate(1.5deg); }
+  .gh-trail-photo-memory { grid-column:1 / span 2; grid-row:3; transform:rotate(-.7deg); }
+  .gh-trail-photo-label { left:7px; bottom:7px; padding:6px 8px; font-size:7px; }
+  .gh-trail-discovery-stamp { right:-2px; bottom:3px; padding:8px 11px; }
+  .gh-trail-discovery-stamp strong { font-size:18px; }
+  .gh-trail-cta { align-items:stretch; flex-direction:column; gap:18px; margin-top:17px; padding:20px; border-radius:19px; }
+  .gh-trail-cta-copy strong { font-size:23px; }
+  .gh-trail-cta-link { align-self:stretch; min-height:47px; }
   .gh-closing { padding:82px 0 88px; }
   .gh-closing h2 { font-size:clamp(39px,10vw,52px); }
   .gh-footer { min-height:100px; flex-wrap:wrap; padding-top:18px; padding-bottom:20px; }
@@ -270,6 +408,12 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-step-card { grid-template-columns:.82fr 1.18fr; }
   .gh-step-bottom { padding:14px; }
   .gh-fresh-track { grid-auto-columns:minmax(84vw,1fr); }
+}
+@media (max-width:390px) {
+  .gh-trail-intro h2 { font-size:41px; }
+  .gh-trail-collage { grid-template-rows:128px 128px 116px; gap:8px; padding-inline:4px; }
+  .gh-trail-cta { padding:17px; }
+  .gh-trail-cta-copy strong { font-size:21px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .gesso-home-v2 *, .gesso-home-v2 *::before, .gesso-home-v2 *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
@@ -288,9 +432,6 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-artist-share { border-radius:14px; }
 .gh-artist-share strong { color:var(--gh-blue); }
 .gh-artist-share { border-left:4px solid var(--gh-lime); }
-.gh-trail { background:var(--gh-blue); color:#fff; }
-.gh-trail-board { border-top:4px solid var(--gh-lime); }
-.gh-trail-board { box-shadow:0 22px 60px rgba(0,0,0,.2); }
 .gh-closing { background:var(--gh-ink); }
 .gh-closing h2 em { color:var(--gh-lime); }
 .gh-section-kicker { color:var(--gh-blue); }
