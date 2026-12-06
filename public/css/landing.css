@@ -439,3 +439,152 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-hero-note-card { background:var(--gh-signal, #D9F04A); }
 .gh-brand img { width:31px; height:31px; }
 @media (max-width:760px) { .gh-artist { padding:78px 0; } }
+
+/* Art Trail polish: printed-photo collage and full-width mobile place strip. */
+.gh-trail-collage {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: auto;
+  align-items: center;
+  gap: 0;
+  min-height: 0;
+  padding: 22px clamp(12px, 3vw, 36px) 34px;
+}
+
+.gh-trail-photo {
+  box-sizing: border-box;
+  width: calc(100% + 18px);
+  min-height: 0;
+  padding: 8px 8px 29px;
+  overflow: visible;
+  border: 1px solid rgba(25, 25, 28, .09);
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: 0 13px 28px rgba(25, 25, 28, .16), 0 2px 5px rgba(25, 25, 28, .08);
+}
+
+.gh-trail-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 1px;
+  background: #ececf0;
+}
+
+.gh-trail-photo-main {
+  grid-column: 1;
+  grid-row: 1;
+  z-index: 1;
+  transform: rotate(-3.2deg) translateY(8px);
+}
+
+.gh-trail-photo-installation {
+  grid-column: 2;
+  grid-row: 1;
+  z-index: 3;
+  margin-left: -18px;
+  transform: rotate(2.8deg) translateY(-9px);
+}
+
+.gh-trail-photo-exhibition {
+  grid-column: 3;
+  grid-row: 1;
+  z-index: 2;
+  margin-left: -18px;
+  transform: rotate(-1.8deg) translateY(10px);
+}
+
+.gh-trail-photo-memory {
+  grid-column: 4;
+  grid-row: 1;
+  z-index: 4;
+  margin-left: -18px;
+  transform: rotate(3.5deg) translateY(-5px);
+}
+
+.gh-trail-photo-label,
+.gh-trail-photo-label-memory {
+  right: 8px;
+  bottom: 8px;
+  left: 9px;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #19191c;
+  font-size: 7px;
+  line-height: 1.15;
+  letter-spacing: .11em;
+}
+
+@media (max-width: 760px) {
+  .gh-trail-location {
+    align-self: stretch;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 11px 15px;
+  }
+
+  .gh-trail-collage {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+    align-items: start;
+    padding: 14px 11px 29px;
+  }
+
+  .gh-trail-photo {
+    width: calc(100% + 14px);
+    padding: 7px 7px 27px;
+  }
+
+  .gh-trail-photo-main {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    transform: rotate(-3deg) translateY(5px);
+  }
+
+  .gh-trail-photo-installation {
+    grid-column: 2;
+    grid-row: 1;
+    margin-left: -14px;
+    transform: rotate(2.7deg) translateY(14px);
+  }
+
+  .gh-trail-photo-exhibition {
+    grid-column: 1;
+    grid-row: 2;
+    margin: -13px 0 0 2px;
+    transform: rotate(2deg) translateY(3px);
+  }
+
+  .gh-trail-photo-memory {
+    grid-column: 2;
+    grid-row: 2;
+    margin: -24px 0 0 -14px;
+    transform: rotate(-2.2deg) translateY(10px);
+  }
+
+  .gh-trail-photo-label,
+  .gh-trail-photo-label-memory {
+    right: 7px;
+    bottom: 7px;
+    left: 8px;
+    font-size: 6.5px;
+  }
+
+  .gh-trail-discovery-stamp {
+    right: -1px;
+    bottom: 0;
+  }
+}
+
+@media (max-width: 390px) {
+  .gh-trail-location { padding: 10px 13px; }
+  .gh-trail-collage { padding-right: 8px; padding-left: 8px; }
+  .gh-trail-photo { width: calc(100% + 12px); padding: 6px 6px 25px; }
+  .gh-trail-photo-installation,
+  .gh-trail-photo-memory { margin-left: -12px; }
+}
