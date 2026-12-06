@@ -21,7 +21,10 @@ function renderWork(work) {
     art.appendChild(image);
   } else {
     art.classList.add('artist-work-fallback');
-    art.textContent = '✳';
+    const mark = element('img');
+    mark.src = 'logo.svg';
+    mark.alt = 'Gesso mark';
+    art.appendChild(mark);
   }
   const details = element('div', 'artist-work-details');
   details.append(

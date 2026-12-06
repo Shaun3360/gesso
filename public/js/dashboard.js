@@ -248,7 +248,10 @@ function renderWorkCard(work) {
     imageWrap.appendChild(image);
   } else {
     imageWrap.classList.add('work-img-fallback');
-    imageWrap.textContent = '✳';
+    const mark = document.createElement('img');
+    mark.src = 'logo.svg';
+    mark.alt = 'Gesso mark';
+    imageWrap.appendChild(mark);
   }
 
   const info = document.createElement('div');

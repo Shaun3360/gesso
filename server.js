@@ -96,7 +96,7 @@ async function initDB() {
       color VARCHAR(255),
       audio_url TEXT,
       sketch_urls TEXT[],
-      sketch_captions TEXT[] NOT NULL DEFAULT '{}',
+      sketch_captions JSONB NOT NULL DEFAULT '[]'::jsonb,
       mood_audio_url TEXT,
       video_url TEXT,
       cover_image_url TEXT
@@ -106,11 +106,13 @@ async function initDB() {
       email VARCHAR(255) PRIMARY KEY,
       unlocked_ids TEXT[] NOT NULL DEFAULT '{}',
       favourite_ids TEXT[] NOT NULL DEFAULT '{}',
-      notes JSONB NOT NULL DEFAULT '{}'::jsonb
+      notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+      trail_memories JSONB NOT NULL DEFAULT '{}'::jsonb
     );
-    ALTER TABLE works ADD COLUMN IF NOT EXISTS sketch_captions TEXT[] NOT NULL DEFAULT '{}';
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS sketch_captions JSONB NOT NULL DEFAULT '[]'::jsonb;
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS favourite_ids TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS notes JSONB NOT NULL DEFAULT '{}'::jsonb;
+    ALTER TABLE collectors ADD COLUMN IF NOT EXISTS trail_memories JSONB NOT NULL DEFAULT '{}'::jsonb;
 
     CREATE TABLE IF NOT EXISTS artist_login_tokens (
       token_hash CHAR(64) PRIMARY KEY,
@@ -283,13 +285,17 @@ async function toPublicWork(work) {
 }
 
 async function toPrivateWork(work) {
-  const [coverImageUrl, audioUrl, sketchUrls, moodAudioUrl, videoUrl] = await Promise.all([
+  const [coverImageUrl, audioUrl, sketchMedia, moodAudioUrl, videoUrl] = await Promise.all([
     signedMediaUrl(work.cover_image_url),
     signedMediaUrl(work.audio_url),
-    Promise.all((work.sketch_urls || []).map(url => signedMediaUrl(url))),
+    Promise.all((work.sketch_urls || []).map(async (url, index) => ({
+      url: await signedMediaUrl(url),
+      caption: String((work.sketch_captions || [])[index] || '').slice(0, 280)
+    }))),
     signedMediaUrl(work.mood_audio_url),
     signedMediaUrl(work.video_url)
   ]);
+  const visibleSketches = sketchMedia.filter(item => item.url);
 
   return {
     id: work.id,
@@ -302,8 +308,8 @@ async function toPrivateWork(work) {
     color: work.color,
     coverImageUrl,
     audioUrl,
-    sketchUrls: sketchUrls.filter(Boolean),
-    sketchCaptions: Array.isArray(work.sketch_captions) ? work.sketch_captions : [],
+    sketchUrls: visibleSketches.map(item => item.url),
+    sketchCaptions: visibleSketches.map(item => item.caption),
     moodAudioUrl,
     videoUrl
   };
@@ -686,41 +692,47 @@ const uploadFields = upload.fields([
   { name: 'coverImage', maxCount: 1 }
 ]);
 
+function parseSketchCaptionSlots(rawValue) {
+  try {
+    const parsed = typeof rawValue === 'string' ? JSON.parse(rawValue) : [];
+    if (!Array.isArray(parsed)) return ['', '', ''];
+    return Array.from({ length: 3 }, (_, index) => typeof parsed[index] === 'string' ? parsed[index].trim().slice(0, 280) : '');
+  } catch (_) {
+    return ['', '', ''];
+  }
+}
+
 app.post('/api/works', requireApiAuth, uploadFields, async (req, res) => {
   try {
-    // Keep optional captions aligned with the artist's three upload slots.
-    // The artist may upload only slot 2 or slot 3, so file order alone is not enough.
-    let sketchPlan = null;
-    let submittedSketchCaptions = [];
-    try {
-      const parsedPlan = JSON.parse(req.body.sketchPlan || 'null');
-      if (Array.isArray(parsedPlan) && parsedPlan.length === 3) sketchPlan = parsedPlan;
-    } catch (_) {}
-    try {
-      const parsedCaptions = JSON.parse(req.body.sketchCaptions || '[]');
-      if (Array.isArray(parsedCaptions)) submittedSketchCaptions = parsedCaptions;
-    } catch (_) {}
-
-    const uploadedSketchFiles = req.files?.sketches || [];
+    const uploadedSketches = req.files?.sketches || [];
+    const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
     const sketchUrls = [];
     const sketchCaptions = [];
-    let uploadedSketchIndex = 0;
-    const resolvedSketchPlan = sketchPlan || [
-      ...uploadedSketchFiles.map(() => 'new'),
-      ...Array(Math.max(0, 3 - uploadedSketchFiles.length)).fill(null)
-    ];
+    let uploadIndex = 0;
 
-    for (const [slotIndex, item] of resolvedSketchPlan.entries()) {
-      if (item !== 'new') continue;
-      const file = uploadedSketchFiles[uploadedSketchIndex++];
-      if (!file) continue;
-      sketchUrls.push(await uploadToSupabase(file));
-      const caption = submittedSketchCaptions[slotIndex];
-      sketchCaptions.push(typeof caption === 'string' ? caption.trim().slice(0, 280) : '');
-    }
-
-    if (uploadedSketchIndex !== uploadedSketchFiles.length) {
-      return res.status(400).json({ error: 'The process-image selection did not match the uploaded files.' });
+    if (req.body.sketchPlan) {
+      let plan;
+      try { plan = JSON.parse(req.body.sketchPlan); } catch (_) { plan = null; }
+      if (!Array.isArray(plan) || plan.length !== 3) {
+        return res.status(400).json({ error: 'The process-image selection is invalid.' });
+      }
+      for (let slotIndex = 0; slotIndex < plan.length; slotIndex += 1) {
+        if (plan[slotIndex] === 'new') {
+          const file = uploadedSketches[uploadIndex++];
+          if (file) {
+            sketchUrls.push(await uploadToSupabase(file));
+            sketchCaptions.push(captionSlots[slotIndex]);
+          }
+        }
+      }
+      if (uploadIndex !== uploadedSketches.length) {
+        return res.status(400).json({ error: 'The process-image selection did not match the uploaded files.' });
+      }
+    } else {
+      for (let index = 0; index < uploadedSketches.length; index += 1) {
+        sketchUrls.push(await uploadToSupabase(uploadedSketches[index]));
+        sketchCaptions.push(captionSlots[index]);
+      }
     }
 
     const newWork = {
@@ -742,7 +754,7 @@ app.post('/api/works', requireApiAuth, uploadFields, async (req, res) => {
     await query(
       `INSERT INTO works (id, artist_id, title, medium, price, color, audio_url, sketch_urls, sketch_captions, mood_audio_url, video_url, cover_image_url)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [newWork.id, newWork.artist_id, newWork.title, newWork.medium, newWork.price, newWork.color, newWork.audio_url, newWork.sketch_urls, newWork.sketch_captions, newWork.mood_audio_url, newWork.video_url, newWork.cover_image_url]
+      [newWork.id, newWork.artist_id, newWork.title, newWork.medium, newWork.price, newWork.color, newWork.audio_url, newWork.sketch_urls, JSON.stringify(newWork.sketch_captions), newWork.mood_audio_url, newWork.video_url, newWork.cover_image_url]
     );
     res.status(201).json(await toPrivateWork(newWork));
   } catch (error) {
@@ -760,7 +772,7 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
     let coverPath = work.cover_image_url;
     let audioPath = work.audio_url;
     let sketchPaths = work.sketch_urls || [];
-    let sketchCaptions = Array.isArray(work.sketch_captions) ? [...work.sketch_captions] : [];
+    let sketchCaptions = Array.isArray(work.sketch_captions) ? work.sketch_captions.map(value => String(value || '').slice(0, 280)) : [];
     let moodPath = work.mood_audio_url;
     let videoPath = work.video_url;
 
@@ -773,29 +785,24 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
         return res.status(400).json({ error: 'The process-image selection is invalid.' });
       }
       const uploaded = req.files?.sketches || [];
+      const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
       let uploadedIndex = 0;
       const existingPaths = new Set((work.sketch_urls || []).map(value => storagePathFromValue(value) || value));
-      let submittedCaptions = [];
-      try {
-        const parsed = JSON.parse(req.body.sketchCaptions || '[]');
-        if (Array.isArray(parsed)) submittedCaptions = parsed;
-      } catch (_) {}
       sketchPaths = [];
       sketchCaptions = [];
-      for (const [slotIndex, item] of plan.entries()) {
+      for (let slotIndex = 0; slotIndex < plan.length; slotIndex += 1) {
+        const item = plan[slotIndex];
         if (item === 'new') {
           const file = uploaded[uploadedIndex++];
           if (file) {
             sketchPaths.push(await uploadToSupabase(file));
-            sketchCaptions.push(typeof submittedCaptions[slotIndex] === 'string' ? submittedCaptions[slotIndex].trim().slice(0, 280) : '');
+            sketchCaptions.push(captionSlots[slotIndex]);
           }
         } else if (typeof item === 'string' && item) {
           const objectPath = storagePathFromValue(item) || item;
           if (existingPaths.has(objectPath)) {
             sketchPaths.push(objectPath);
-            const supplied = submittedCaptions[slotIndex];
-            const previous = work.sketch_captions?.[slotIndex] || '';
-            sketchCaptions.push(typeof supplied === 'string' ? supplied.trim().slice(0, 280) : previous);
+            sketchCaptions.push(captionSlots[slotIndex]);
           }
         }
       }
@@ -803,9 +810,13 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
         return res.status(400).json({ error: 'The process-image selection did not match the uploaded files.' });
       }
     } else if (req.files?.sketches?.length) {
+      const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
       sketchPaths = [];
-      for (const file of req.files.sketches.slice(0, 3)) sketchPaths.push(await uploadToSupabase(file));
-      sketchCaptions = sketchPaths.map(() => '');
+      sketchCaptions = [];
+      for (const [index, file] of req.files.sketches.slice(0, 3).entries()) {
+        sketchPaths.push(await uploadToSupabase(file));
+        sketchCaptions.push(captionSlots[index]);
+      }
     }
     if (sketchPaths.length > 3) { sketchPaths = sketchPaths.slice(0, 3); sketchCaptions = sketchCaptions.slice(0, 3); }
     if (req.files?.moodAudio?.[0]) moodPath = await uploadToSupabase(req.files.moodAudio[0]);
@@ -819,7 +830,7 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
         String(req.body.title || work.title).trim(),
         String(req.body.medium || work.medium).trim(),
         Math.max(1, Number.parseInt(req.body.price, 10) || Number(work.price) || 3),
-        coverPath, audioPath, sketchPaths, sketchCaptions, moodPath, videoPath, req.params.id, req.artist.id
+        coverPath, audioPath, sketchPaths, JSON.stringify(sketchCaptions), moodPath, videoPath, req.params.id, req.artist.id
       ]
     );
     res.json({ success: true, work: await toPrivateWork(updated.rows[0]) });
@@ -1038,6 +1049,13 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
     const note = value.trim().slice(0, 500);
     return note ? [[String(id), note]] : [];
   }));
+  const rawTrailMemories = req.body.trailMemories && typeof req.body.trailMemories === 'object' && !Array.isArray(req.body.trailMemories) ? req.body.trailMemories : {};
+  const trailMemories = Object.fromEntries(Object.entries(rawTrailMemories).slice(0, 100).flatMap(([id, value]) => {
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(String(id)) || !value || typeof value !== 'object' || Array.isArray(value)) return [];
+    const place = typeof value.place === 'string' ? value.place.trim().slice(0, 120) : '';
+    const memory = typeof value.memory === 'string' ? value.memory.trim().slice(0, 280) : '';
+    return (place || memory) ? [[String(id), { place, memory }]] : [];
+  }));
 
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
   if (!unlockedIds.length) return res.status(400).json({ error: 'Unlock an artwork before saving a collection.' });
@@ -1049,10 +1067,11 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
     }
     if (!verifiedIds.length) return res.status(403).json({ error: 'This browser does not have any verified artwork unlocks to save.' });
 
-    const existing = await query('SELECT unlocked_ids, favourite_ids, notes FROM collectors WHERE email = $1 LIMIT 1', [email]);
+    const existing = await query('SELECT unlocked_ids, favourite_ids, notes, trail_memories FROM collectors WHERE email = $1 LIMIT 1', [email]);
     const existingIds = (existing.rows[0]?.unlocked_ids || []).map(String);
     const existingFavourites = (existing.rows[0]?.favourite_ids || []).map(String);
     const existingNotes = existing.rows[0]?.notes || {};
+    const existingTrailMemories = existing.rows[0]?.trail_memories || {};
     const mergedIds = [...new Set([...existingIds, ...verifiedIds])];
 
     // Replace the saved preferences for artworks verified in this browser, while
@@ -1067,15 +1086,21 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
       if (Object.prototype.hasOwnProperty.call(notes, id)) mergedNotes[id] = notes[id];
       else delete mergedNotes[id];
     }
+    const mergedTrailMemories = { ...existingTrailMemories };
+    for (const id of verifiedSet) {
+      if (Object.prototype.hasOwnProperty.call(trailMemories, id)) mergedTrailMemories[id] = trailMemories[id];
+      else delete mergedTrailMemories[id];
+    }
 
     await query(
-      `INSERT INTO collectors (email, unlocked_ids, favourite_ids, notes)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO collectors (email, unlocked_ids, favourite_ids, notes, trail_memories)
+       VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (email) DO UPDATE SET
          unlocked_ids = EXCLUDED.unlocked_ids,
          favourite_ids = EXCLUDED.favourite_ids,
-         notes = EXCLUDED.notes`,
-      [email, mergedIds, mergedFavourites, JSON.stringify(mergedNotes)]
+         notes = EXCLUDED.notes,
+         trail_memories = EXCLUDED.trail_memories`,
+      [email, mergedIds, mergedFavourites, JSON.stringify(mergedNotes), JSON.stringify(mergedTrailMemories)]
     );
 
     const token = crypto.randomBytes(32).toString('hex');
@@ -1090,7 +1115,7 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
         from: process.env.RESEND_FROM_EMAIL || 'Gesso <onboarding@resend.dev>',
         to: email,
         subject: 'Your Gesso collection is ready',
-        html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#26241f"><h1 style="font-family:Georgia,serif;font-weight:400">Keep your discoveries close.</h1><p>Your Gesso collection is waiting. This private link is valid for seven days.</p><p><a href="${magicLink}" style="display:inline-block;padding:13px 22px;background:#26241f;color:#fff;border-radius:30px;text-decoration:none">Open my collection</a></p><p style="color:#777">You can save a fresh link from your collection page any time.</p></div>`
+        html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#19191C"><h1 style="font-family:Georgia,serif;font-weight:400">Keep your discoveries close.</h1><p>Your Gesso Art Trail is waiting. This private link is valid for seven days.</p><p><a href="${magicLink}" style="display:inline-block;padding:13px 22px;background:#292EFF;color:#fff;border-radius:30px;text-decoration:none">Open my collection</a></p><p style="color:#686970">You can save a fresh link from your collection page any time.</p></div>`
       });
     } else if (process.env.NODE_ENV !== 'production') {
       console.log(`\nGESSO COLLECTION LINK FOR ${email}\n${magicLink}\n`);
@@ -1120,7 +1145,7 @@ app.get('/api/recover-collection', async (req, res) => {
     const email = linkResult.rows[0].email;
     await query('DELETE FROM collector_magic_links WHERE token_hash = $1', [sha256(token)]);
     const collectorResult = await query(
-      'SELECT unlocked_ids, favourite_ids, notes FROM collectors WHERE email = $1 LIMIT 1',
+      'SELECT unlocked_ids, favourite_ids, notes, trail_memories FROM collectors WHERE email = $1 LIMIT 1',
       [email]
     );
     if (!collectorResult.rows.length) return res.status(404).json({ error: 'No saved collection was found.' });
@@ -1137,7 +1162,8 @@ app.get('/api/recover-collection', async (req, res) => {
       email,
       unlockedIds: collectorResult.rows[0].unlocked_ids || [],
       favouriteIds: collectorResult.rows[0].favourite_ids || [],
-      notes: collectorResult.rows[0].notes || {}
+      notes: collectorResult.rows[0].notes || {},
+      trailMemories: collectorResult.rows[0].trail_memories || {}
     });
   } catch (error) {
     console.error('Could not recover collection:', error.message);

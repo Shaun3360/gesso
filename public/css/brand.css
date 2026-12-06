@@ -1,0 +1,635 @@
+/* GESSO BRAND SYSTEM — shared identity across every product surface */
+:root {
+  --gesso-ultramarine: #292EFF;
+  --gesso-ultramarine-deep: #1718B8;
+  --gesso-signal: #D9F04A;
+  --gesso-carbon: #19191C;
+  --gesso-primer: #F3F1E9;
+  --gesso-surface: #FFFFFF;
+  --gesso-muted: #686970;
+  --gesso-line: rgba(25,25,28,.13);
+  --gesso-line-strong: rgba(25,25,28,.24);
+  --gesso-display: 'DM Serif Display', Georgia, serif;
+  --gesso-body: 'DM Sans', 'Space Grotesk', Arial, sans-serif;
+  --gesso-ui: 'Space Grotesk', 'DM Sans', Arial, sans-serif;
+  --gesso-radius-sm: 12px;
+  --gesso-radius-md: 20px;
+  --gesso-radius-lg: 28px;
+  --gesso-shadow: 0 18px 55px rgba(25,25,28,.09);
+  --bg: var(--gesso-primer);
+  --ink: var(--gesso-carbon);
+  --muted: var(--gesso-muted);
+  --accent: var(--gesso-ultramarine);
+  --accent-hover: var(--gesso-ultramarine-deep);
+  --line: var(--gesso-line);
+  --line-strong: var(--gesso-line-strong);
+}
+
+html { scroll-behavior: smooth; }
+body,
+body.unlocked-page,
+body.dashboard-body {
+  background: var(--gesso-primer) !important;
+  color: var(--gesso-carbon) !important;
+  font-family: var(--gesso-body) !important;
+  -webkit-font-smoothing: antialiased;
+}
+body { accent-color: var(--gesso-ultramarine); }
+::selection { background: var(--gesso-signal); color: var(--gesso-carbon); }
+a { text-underline-offset: .18em; }
+
+/* The reveal-frame mark is the recurring Gesso signature. */
+.gesso-wordmark,
+.gh-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--gesso-carbon) !important;
+  text-decoration: none !important;
+  font-family: var(--gesso-display) !important;
+  font-size: 29px !important;
+  font-weight: 400 !important;
+  letter-spacing: -.065em !important;
+  line-height: 1;
+}
+.gesso-wordmark img,
+.gh-brand img {
+  width: 31px !important;
+  height: 31px !important;
+  object-fit: contain;
+}
+.wordmark-period,
+.gh-brand > span > span { color: var(--gesso-ultramarine) !important; }
+.gesso-wordmark:hover,
+.gh-brand:hover { color: var(--gesso-ultramarine) !important; }
+
+/* Shared navigation */
+.site-nav,
+.private-nav,
+.auth-nav,
+.artist-nav,
+.collection-nav {
+  background: rgba(243,241,233,.92) !important;
+  border-bottom: 1px solid var(--gesso-line) !important;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.site-nav a:not(.gesso-wordmark),
+.gate-nav-actions a,
+.icon-text-button,
+.auth-back-link,
+.site-nav-links a {
+  color: var(--gesso-carbon) !important;
+  font-family: var(--gesso-ui) !important;
+  font-weight: 600;
+}
+.site-nav a:not(.gesso-wordmark):hover,
+.site-nav-links a:hover { color: var(--gesso-ultramarine) !important; }
+
+/* Shared headings and labels */
+h1, h2, h3, .dash-title, .work-title, .collection-welcome h1,
+.auth-card h1, .artist-profile-copy h1, .private-intro h1 {
+  color: var(--gesso-carbon);
+  font-family: var(--gesso-display) !important;
+  font-weight: 400 !important;
+  letter-spacing: -.045em;
+}
+.section-kicker, .eyebrow, .section-label, .section-tag,
+.field-hint, .form-group label, .stat-label, .work-meta {
+  font-family: var(--gesso-ui) !important;
+  letter-spacing: .11em;
+}
+.section-kicker { color: var(--gesso-ultramarine) !important; }
+
+/* Shared actions */
+.button, .button-dark, .btn-primary, .primary-button,
+.button-primary, .auth-form button, .gh-button-dark {
+  background: var(--gesso-carbon) !important;
+  border: 1px solid var(--gesso-carbon) !important;
+  color: #fff !important;
+  border-radius: 999px !important;
+  font-family: var(--gesso-ui) !important;
+  font-weight: 700 !important;
+  transition: transform .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.button:hover, .button-dark:hover, .btn-primary:hover,
+.primary-button:hover, .button-primary:hover, .auth-form button:hover {
+  background: var(--gesso-ultramarine) !important;
+  border-color: var(--gesso-ultramarine) !important;
+  color: #fff !important;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(41,46,255,.18);
+}
+.button-secondary, .btn-secondary, .button-quiet,
+.secondary-button, .gh-button-quiet {
+  border-radius: 999px !important;
+  border: 1px solid var(--gesso-line-strong) !important;
+  color: var(--gesso-carbon) !important;
+  background: transparent !important;
+  font-family: var(--gesso-ui) !important;
+}
+.button-secondary:hover, .btn-secondary:hover, .button-quiet:hover,
+.secondary-button:hover { border-color: var(--gesso-ultramarine) !important; color: var(--gesso-ultramarine) !important; }
+button:focus-visible, a:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible {
+  outline: 3px solid rgba(41,46,255,.28) !important;
+  outline-offset: 3px;
+}
+
+/* Forms */
+input:not([type=checkbox]):not([type=radio]):not([type=file]),
+textarea, select {
+  border: 1px solid var(--gesso-line-strong) !important;
+  border-radius: 14px !important;
+  background: #fff !important;
+  color: var(--gesso-carbon) !important;
+  font: 500 14px var(--gesso-body) !important;
+}
+input::placeholder, textarea::placeholder { color: #898A91 !important; }
+input:focus, textarea:focus, select:focus { border-color: var(--gesso-ultramarine) !important; box-shadow: 0 0 0 4px rgba(41,46,255,.09) !important; outline: 0 !important; }
+
+/* Cards and panels */
+.card, .stat-card, .work-card, .collection-card,
+.private-content-card, .auth-card, .modal-content,
+.save-modal-content, .artist-work-card, .artist-profile-card {
+  border: 1px solid var(--gesso-line) !important;
+  border-radius: var(--gesso-radius-lg) !important;
+  box-shadow: var(--gesso-shadow);
+}
+.card, .stat-card, .work-card, .collection-card,
+.private-content-card, .auth-card, .modal-content,
+.save-modal-content { background: var(--gesso-surface) !important; }
+
+/* Artwork private experience */
+.gesso-private-page { background: var(--gesso-primer) !important; }
+.private-main { max-width: 1050px !important; padding-top: 112px !important; }
+.private-intro { align-items: end; gap: 24px; margin-bottom: 30px !important; }
+.private-intro h1 { font-size: clamp(42px,6vw,76px) !important; line-height: .98 !important; max-width: 760px; }
+.private-unlocked-label { color: var(--gesso-ultramarine) !important; font-family: var(--gesso-ui) !important; font-weight: 700; letter-spacing: .13em; }
+.private-unlocked-label svg { stroke: var(--gesso-ultramarine) !important; }
+.private-collector-mark { background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; border-radius: 21px 21px 21px 6px !important; transform: rotate(4deg); }
+.private-collector-mark svg { stroke: var(--gesso-carbon) !important; }
+.private-cover-wrap { margin-bottom: 28px !important; }
+.private-cover-wrap img { width: 100%; max-height: min(76svh,760px); object-fit: contain !important; background: #e7e5dc; border-radius: 22px !important; }
+.private-cover-wrap figcaption { color: var(--gesso-muted) !important; font: 700 10px var(--gesso-ui) !important; letter-spacing: .14em; margin-top: 11px; }
+.private-content-grid { display: grid !important; grid-template-columns: 1fr !important; gap: 22px !important; margin-top: 28px; }
+.private-content-card { padding: clamp(22px,4vw,36px) !important; }
+.private-content-card h2 { font-size: clamp(27px,4vw,40px) !important; line-height: 1.04 !important; margin-top: 15px !important; }
+.private-content-card > p { max-width: 650px; font-size: 14px !important; line-height: 1.65 !important; }
+.content-type-icon { background: rgba(41,46,255,.08) !important; color: var(--gesso-ultramarine) !important; border-radius: 13px !important; }
+.content-type-icon svg { stroke: currentColor !important; }
+.voice-play-button { background: var(--gesso-ultramarine) !important; color: #fff !important; border-color: var(--gesso-ultramarine) !important; }
+.voice-play-button:hover { background: var(--gesso-carbon) !important; border-color: var(--gesso-carbon) !important; }
+.voice-wave-bar, .voice-waveform span { background: var(--gesso-ultramarine) !important; }
+
+/* Editorial process gallery: grouped on desktop, swipeable story cards on phones. */
+.sketch-gallery {
+  display: grid !important;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: start;
+  gap: 16px !important;
+  aspect-ratio: auto !important;
+  margin-top: 24px !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+.sketch-item {
+  min-width: 0;
+  margin: 0;
+  padding: 10px;
+  background: #f7f6f1;
+  border: 1px solid var(--gesso-line);
+  border-radius: 20px;
+  overflow: hidden;
+}
+.sketch-open {
+  display: flex;
+  width: 100%;
+  max-height: 520px;
+  min-height: 180px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: #e8e7e1;
+  cursor: zoom-in;
+  overflow: hidden;
+}
+.sketch-open img {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  max-height: 500px;
+  object-fit: contain !important;
+  border-radius: 13px;
+  opacity: 0;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.sketch-open:hover img { transform: scale(1.015); }
+.sketch-open img.loaded { opacity: 1; }
+.sketch-caption { padding: 12px 4px 3px; color: var(--gesso-muted); font-size: 12px; line-height: 1.55; }
+.sketch-caption:empty { display: none; }
+.sketch-gallery-hint { display: none; }
+.no-sketch-message { grid-column: 1/-1; padding: 18px; color: var(--gesso-muted); }
+
+/* Video follows the uploaded media's own aspect ratio. */
+.video-container {
+  display: flex !important;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-height: 78svh;
+  margin-top: 22px !important;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #efeee9;
+}
+.video-container video {
+  display: block;
+  width: 100%;
+  height: auto !important;
+  max-height: 78svh;
+  object-fit: contain !important;
+  background: transparent !important;
+  border-radius: 20px;
+}
+.video-container:has(video.video-portrait) video { width: min(100%, 480px); }
+.video-container:has(video.video-square) video { width: min(100%, 680px); }
+
+/* Soundtrack is a discreet part of the environment, not a standalone content block. */
+.private-sound-row { display: none !important; }
+.sound-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 0 13px;
+  border: 1px solid var(--gesso-line-strong);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--gesso-carbon);
+  font: 600 11px var(--gesso-ui);
+  cursor: pointer;
+}
+.sound-control[hidden] { display:none !important; }
+.sound-control svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sound-control.is-playing { background: var(--gesso-signal); border-color: var(--gesso-signal); }
+.sound-control.needs-gesture { border-color: var(--gesso-ultramarine); color: var(--gesso-ultramarine); }
+
+/* Save, share and lightbox */
+.keep-discovery-card { background: var(--gesso-ultramarine) !important; color: #fff !important; border-radius: 28px !important; }
+.keep-discovery-card h2, .keep-discovery-card p, .keep-discovery-card .section-kicker { color: #fff !important; }
+.keep-discovery-card .button-dark { background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; border-color: var(--gesso-signal) !important; }
+.keep-discovery-mark { background: rgba(255,255,255,.13) !important; color: var(--gesso-signal) !important; }
+.lightbox-overlay { background: rgba(15,15,20,.94) !important; backdrop-filter: blur(12px); }
+.lightbox-overlay figure { max-width: min(92vw,1100px); }
+.lightbox-overlay img { max-width: 100%; max-height: 82svh; object-fit: contain; }
+.lightbox-overlay figcaption { color: white; text-align: center; margin-top: 12px; }
+
+/* Collector's gallery and Gesso Art Trail */
+.collection-main { padding-top: 50px !important; }
+.collection-welcome { gap: 30px; }
+.collection-welcome h1 { font-size: clamp(44px,7vw,78px) !important; }
+.collection-welcome h1 em { color: var(--gesso-ultramarine) !important; }
+.collection-orbit { background: var(--gesso-ultramarine) !important; color: var(--gesso-signal) !important; border-radius: 32px !important; }
+.orbit-ring { border-color: rgba(255,255,255,.4) !important; }
+.collection-stat-number { color: var(--gesso-ultramarine) !important; }
+.collection-milestone { background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; border: 0 !important; border-radius: 22px !important; }
+.collection-milestone .section-kicker, .collection-milestone p, .collection-milestone span { color: var(--gesso-carbon) !important; }
+.milestone-progress-track { background: rgba(25,25,28,.18) !important; }
+.milestone-progress-track span { background: var(--gesso-ultramarine) !important; }
+.collection-card { overflow: hidden; }
+.collection-card-art img { width: 100%; height: auto; aspect-ratio: 4/5; object-fit: cover; transition: transform .4s ease; }
+.collection-card:hover .collection-card-art img { transform: scale(1.025); }
+.collection-card-mark, .collection-card-ribbon { color: var(--gesso-ultramarine) !important; }
+.collection-open-link, .collection-note-toggle { color: var(--gesso-ultramarine) !important; }
+.collection-tab.active { background: var(--gesso-carbon) !important; color: #fff !important; }
+.save-collection-card { background: var(--gesso-carbon) !important; color: #fff !important; border-radius: 28px !important; }
+.save-collection-card h2, .save-collection-card p, .save-collection-card .section-kicker { color: #fff !important; }
+
+/* Artist studio and upload flow */
+.dashboard { max-width: 1160px !important; }
+.dash-title { font-size: clamp(38px,5vw,56px) !important; }
+.dash-num { color: var(--gesso-ultramarine) !important; }
+.stat-card { border-radius: 22px !important; }
+.work-card { overflow: hidden; }
+.work-img { height: 220px !important; object-fit: cover; }
+.modal-content { max-height: 90svh; overflow-y: auto; }
+.upload-box, .upload-slot { border: 1px dashed rgba(41,46,255,.35) !important; background: rgba(41,46,255,.035) !important; border-radius: 18px !important; }
+.upload-box:hover, .upload-slot:hover { border-color: var(--gesso-ultramarine) !important; background: rgba(41,46,255,.08) !important; }
+.field-hint { color: var(--gesso-muted) !important; }
+
+/* Auth and profile */
+.auth-art-panel { background: var(--gesso-ultramarine) !important; border-radius: 30px !important; }
+.auth-art-paper { background: var(--gesso-primer) !important; color: var(--gesso-carbon) !important; }
+.auth-art-mark { color: var(--gesso-ultramarine) !important; }
+.auth-card h1 em, .artist-profile-copy h1 em { color: var(--gesso-ultramarine) !important; }
+.artist-avatar-placeholder { background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; }
+.artist-work-card { overflow: hidden; }
+
+/* Admin and tag store use the same colour and component language. */
+.admin-shell, .admin-main, .store-main { color: var(--gesso-carbon); }
+.admin-sidebar { background: var(--gesso-carbon) !important; }
+.admin-sidebar a.active, .admin-sidebar a:hover { background: var(--gesso-ultramarine) !important; }
+.admin-stat-card, .admin-panel, .store-card { border-radius: 22px !important; }
+.admin-stat-card strong, .admin-number { color: var(--gesso-ultramarine) !important; }
+
+/* Mobile adjustments */
+@media (max-width: 720px) {
+  .private-main { padding: 90px 18px 54px !important; }
+  .private-intro { display: block !important; margin-bottom: 22px !important; }
+  .private-intro h1 { font-size: clamp(40px,11vw,58px) !important; max-width: 100%; }
+  .private-collector-mark { display: none; }
+  .private-content-grid { gap: 16px !important; }
+  .private-content-card { padding: 20px !important; }
+  .sketch-gallery {
+    display: flex !important;
+    gap: 13px !important;
+    margin-right: -20px !important;
+    padding: 2px 20px 12px 2px;
+    overflow-x: auto !important;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+    scrollbar-color: var(--gesso-ultramarine) rgba(25,25,28,.08);
+  }
+  .sketch-item {
+    flex: 0 0 min(82vw, 360px);
+    scroll-snap-align: start;
+    padding: 9px;
+  }
+  .sketch-open { min-height: 200px; max-height: 54svh; }
+  .sketch-open img { max-height: 52svh; width: 100%; object-fit: contain !important; }
+  .sketch-gallery-hint { display: flex; justify-content: space-between; align-items: center; margin-top: 13px; color: var(--gesso-muted); font: 600 10px var(--gesso-ui); }
+  .video-container { max-height: 72svh; }
+  .video-container video { max-height: 70svh; }
+  .gate-nav-actions { gap: 12px; }
+  .gate-nav-actions .icon-text-button { display: none; }
+  .sound-control { min-height: 36px; padding: 0 11px; }
+  .collection-welcome { grid-template-columns: 1fr !important; }
+  .collection-orbit { min-height: 170px !important; }
+  .dash-top { align-items: flex-start !important; gap: 16px; flex-direction: column; }
+  .dash-stats { grid-template-columns: 1fr 1fr !important; }
+}
+@media (max-width: 420px) {
+  .gesso-wordmark, .gh-brand { font-size: 25px !important; }
+  .gesso-wordmark img, .gh-brand img { width: 27px !important; height: 27px !important; }
+  .dash-stats { grid-template-columns: 1fr !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Art Trail: artworks first, with optional place memories. */
+.art-trail-card {
+  display: grid;
+  grid-template-columns: minmax(0,.82fr) minmax(0,1.18fr);
+  align-items: center;
+  gap: clamp(24px,5vw,56px);
+  margin: 34px 0 28px;
+  padding: clamp(24px,4vw,42px);
+  color: #fff;
+  background: var(--gesso-ultramarine);
+  border-radius: 30px;
+  overflow: hidden;
+}
+.art-trail-copy .section-kicker { color: var(--gesso-signal) !important; }
+.art-trail-copy h2 {
+  margin-top: 14px;
+  color: #fff;
+  font: 400 clamp(34px,4vw,50px)/1.02 var(--gesso-display);
+  letter-spacing: -.045em;
+}
+.art-trail-copy h2 em { color: var(--gesso-signal); font-weight: 400; }
+.art-trail-copy > p { max-width: 430px; margin-top: 15px; color: rgba(255,255,255,.84); font-size: 13px; line-height: 1.75; }
+.art-trail-stats { display: flex; flex-wrap: wrap; gap: 18px; margin: 22px 0; color: rgba(255,255,255,.82); font: 600 11px var(--gesso-ui); }
+.art-trail-stats strong { color: var(--gesso-signal); font-size: 19px; margin-right: 4px; }
+.art-trail-card .button-dark {
+  min-height: 46px;
+  padding-inline: 23px;
+  color: var(--gesso-carbon) !important;
+  background: var(--gesso-signal) !important;
+  border-color: var(--gesso-signal) !important;
+}
+.art-trail-card .button-dark:hover { background: #fff !important; border-color: #fff !important; }
+.art-trail-card .button-dark:disabled { opacity: .55; cursor: not-allowed; transform: none; box-shadow: none; }
+.art-trail-private-note { max-width: 420px !important; margin-top: 12px !important; color: rgba(255,255,255,.68) !important; font-size: 10px !important; }
+.art-trail-artwork-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  grid-template-rows: repeat(2,minmax(130px,1fr));
+  gap: 10px;
+  min-height: 330px;
+  transform: rotate(1deg);
+}
+.art-trail-preview-tile {
+  position: relative;
+  display: block;
+  min-height: 140px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: rgba(255,255,255,.16);
+  color: #fff;
+  text-decoration: none;
+}
+.art-trail-preview-tile img { width: 100%; height: 100%; min-height: 140px; object-fit: cover; display: block; transition: transform .35s ease; }
+.art-trail-preview-tile:hover img { transform: scale(1.04); }
+.art-trail-preview-tile::after { content: ''; position: absolute; inset: 30% 0 0; background: linear-gradient(transparent,rgba(16,17,45,.78)); pointer-events: none; }
+.art-trail-preview-tile > span { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 12px; color: #fff; font: 600 11px var(--gesso-ui); }
+.art-trail-preview-1 { grid-row: span 2; }
+.art-trail-preview-1 img { min-height: 290px; }
+.art-trail-empty-tile {
+  grid-column: 1/-1;
+  grid-row: 1/-1;
+  display: flex;
+  min-height: 280px;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  border: 1px dashed rgba(255,255,255,.48);
+  border-radius: 18px;
+  color: rgba(255,255,255,.88);
+  text-align: center;
+  font: 600 13px var(--gesso-ui);
+}
+.art-trail-empty-tile img { width: 54px; height: 54px; }
+.collection-card-place { margin-top: 8px; color: var(--gesso-ultramarine); font: 600 10px var(--gesso-ui); }
+.collection-memory-area { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--gesso-line); }
+.collection-memory-toggle, .collection-note-toggle {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--gesso-ultramarine);
+  font: 600 11px var(--gesso-ui);
+  cursor: pointer;
+}
+.collection-memory-editor { display: grid; gap: 8px; margin-top: 10px; }
+.collection-memory-editor[hidden] { display: none; }
+.collection-memory-input { width: 100%; min-height: 42px; padding: 10px 12px; }
+.collection-memory-save, .collection-note-save {
+  justify-self: start;
+  padding: 9px 15px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--gesso-carbon);
+  color: #fff;
+  font: 600 11px var(--gesso-ui);
+  cursor: pointer;
+}
+.collection-memory-hint { color: var(--gesso-muted); font-size: 10px; }
+.collection-tab svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -2px; }
+.favourite-button svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.favourite-button.is-favourite svg { fill: var(--gesso-ultramarine); stroke: var(--gesso-ultramarine); }
+.collection-art-reveal-mark { display: grid; place-items: center; min-height: 100%; background: var(--gesso-ultramarine); }
+.collection-art-reveal-mark img { width: 54px; height: 54px; object-fit: contain; }
+.collection-card-mark { font: 700 8px var(--gesso-ui) !important; letter-spacing: .12em; }
+
+/* Gesso loader palette and reveal-frame identity. */
+.gesso-loader-blob::before {
+  background: radial-gradient(circle at 31% 24%,rgba(255,255,255,.98) 0 5%,transparent 25%),
+    radial-gradient(circle at 67% 73%,rgba(217,240,74,.9) 0 0%,transparent 36%),
+    linear-gradient(140deg,#7075ff 0%,#292EFF 48%,#1718B8 100%) !important;
+}
+.gesso-loader-blob span { background: var(--gesso-signal) !important; box-shadow: 0 0 0 7px rgba(217,240,74,.18) !important; }
+.loading-text { font-family: var(--gesso-display) !important; }
+.upload-slot { border-color: rgba(41,46,255,.34) !important; }
+
+/* Avoid old ornamental glyph fallbacks. */
+.gate-art-placeholder { background: var(--gesso-ultramarine) !important; }
+.gate-art-placeholder img { width: 58px; height: 58px; object-fit: contain; }
+.include-icon { color: var(--gesso-ultramarine) !important; background: rgba(41,46,255,.08) !important; }
+.include-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.artist-work-fallback { display: grid; place-items: center; background: var(--gesso-ultramarine) !important; }
+.artist-work-fallback img { width: 54px; height: 54px; object-fit: contain; }
+.auth-art-mark img { display: block; width: 42px; height: 42px; }
+.save-modal-spark img { display: block; }
+
+@media (max-width: 720px) {
+  .art-trail-card { grid-template-columns: 1fr; gap: 22px; margin: 24px 0; padding: 23px; border-radius: 23px; }
+  .art-trail-artwork-grid { min-height: 250px; grid-template-rows: repeat(2,minmax(105px,1fr)); transform: none; }
+  .art-trail-preview-tile, .art-trail-preview-tile img { min-height: 110px; }
+  .art-trail-preview-1 img { min-height: 230px; }
+  .art-trail-copy h2 { font-size: clamp(33px,9vw,43px); }
+}
+
+/* Gate / pre-unlock page: make the first paid decision feel like Gesso. */
+.gate-card {
+  background: var(--gesso-surface) !important;
+  border: 1px solid var(--gesso-line) !important;
+  border-radius: 30px !important;
+  box-shadow: 0 24px 70px rgba(25,25,28,.075) !important;
+}
+.gate-art-frame { background: #e5e4dc !important; border-radius: 22px !important; }
+.gate-art-placeholder { background: var(--gesso-carbon) !important; }
+.gate-art-placeholder img { width: 68px !important; height: 68px !important; }
+.gate-art-caption { color: var(--gesso-muted) !important; }
+.gate-art-caption .label-dot { background: var(--gesso-signal) !important; }
+.gate-copy-column h1 { font-size: clamp(40px,5vw,66px) !important; }
+.gate-byline, .gate-intro, .gate-payment-note, .gate-footnote { color: var(--gesso-muted) !important; }
+.gate-byline a, .private-byline a { color: var(--gesso-ultramarine) !important; border-color: rgba(41,46,255,.28) !important; }
+.gate-includes { border-color: var(--gesso-line) !important; }
+.gate-include { border-color: var(--gesso-line) !important; }
+.gate-include small { color: var(--gesso-muted) !important; }
+.gate-include .include-status { color: var(--gesso-ultramarine) !important; font-family: var(--gesso-ui); font-weight: 700; }
+.gate-price { color: var(--gesso-carbon) !important; font-family: var(--gesso-display) !important; }
+.price-kicker, .one-time-label { color: var(--gesso-muted) !important; font-family: var(--gesso-ui) !important; }
+#door, .gate-unlock-button, #checkout-confirm-button { background: var(--gesso-ultramarine) !important; border-color: var(--gesso-ultramarine) !important; color: #fff !important; }
+#door:hover, .gate-unlock-button:hover, #checkout-confirm-button:hover { background: var(--gesso-carbon) !important; border-color: var(--gesso-carbon) !important; }
+.checkout-email-panel { padding: 17px; border: 1px solid var(--gesso-line); border-radius: 18px; background: var(--gesso-primer); }
+.checkout-email-panel label { display: block; margin-bottom: 8px; color: var(--gesso-carbon); font: 600 12px var(--gesso-ui); }
+.checkout-email-panel p { color: var(--gesso-muted); font-size: 11px; line-height: 1.55; }
+.checkout-cancel-button { color: var(--gesso-muted) !important; }
+.gate-back-link:hover { color: var(--gesso-ultramarine) !important; }
+
+/* Artist dashboard header and financial surfaces. */
+.dash-header {
+  background: rgba(243,241,233,.94) !important;
+  border-bottom: 1px solid var(--gesso-line) !important;
+  backdrop-filter: blur(16px);
+}
+.dash-user .eyebrow, .dash-user .artist-name { color: var(--gesso-carbon) !important; }
+.dash-top .dash-sub { color: var(--gesso-muted) !important; }
+.dash-stats { gap: 14px !important; }
+.earnings-breakdown {
+  background: var(--gesso-carbon) !important;
+  color: #fff !important;
+  border: 0 !important;
+  border-radius: 26px !important;
+}
+.earnings-breakdown h2, .earnings-breakdown .eyebrow { color: #fff !important; }
+.earnings-breakdown-grid > div { background: rgba(255,255,255,.08) !important; border: 1px solid rgba(255,255,255,.12) !important; border-radius: 15px !important; }
+.earnings-breakdown-grid strong { color: var(--gesso-signal) !important; }
+.earnings-breakdown > p { color: rgba(255,255,255,.7) !important; }
+.upload-slot span { color: var(--gesso-ultramarine) !important; }
+.upload-slot p { color: var(--gesso-muted) !important; }
+.modal-content h2, .modal-content h3 { color: var(--gesso-carbon) !important; }
+
+/* Profile, collection, sign-in and admin details. */
+.site-footer { border-top: 1px solid var(--gesso-line) !important; }
+.site-footer > span, .site-footer small { color: var(--gesso-muted) !important; }
+.artist-profile-card, .artist-work-card { background: var(--gesso-surface) !important; }
+.collection-overview { border-color: var(--gesso-line) !important; }
+.collection-stat { color: var(--gesso-muted) !important; }
+.collection-tab { border-radius: 999px !important; font-family: var(--gesso-ui) !important; }
+.collection-search { border-radius: 999px !important; }
+.collection-empty, .collection-no-results { border-radius: 26px !important; }
+.auth-art-panel { position: relative; overflow: hidden; }
+.auth-art-panel::after {
+  content: '';
+  position: absolute;
+  right: -42px;
+  bottom: -58px;
+  width: 190px;
+  height: 190px;
+  border: 2px solid rgba(255,255,255,.3);
+  border-radius: 34px;
+  transform: rotate(18deg);
+  pointer-events: none;
+}
+.auth-art-paper { box-shadow: 0 20px 55px rgba(25,25,28,.16) !important; }
+.admin-nav { min-height: 76px; }
+.admin-label { color: var(--gesso-ultramarine) !important; font-family: var(--gesso-ui) !important; letter-spacing: .15em; }
+.admin-main { color: var(--gesso-carbon); }
+.admin-stat { background: var(--gesso-surface) !important; border-color: var(--gesso-line) !important; }
+.admin-stat-featured { background: var(--gesso-ultramarine) !important; color: #fff !important; }
+.admin-stat-featured > span, .admin-stat-featured small, .admin-stat-featured strong { color: #fff !important; }
+.admin-table-wrap { background: var(--gesso-surface) !important; border-color: var(--gesso-line) !important; }
+.admin-table th { color: var(--gesso-muted) !important; font-family: var(--gesso-ui) !important; }
+.admin-table td { color: var(--gesso-carbon) !important; border-color: var(--gesso-line) !important; }
+.admin-auth-card { background: var(--gesso-surface) !important; border: 1px solid var(--gesso-line) !important; border-radius: 28px !important; box-shadow: var(--gesso-shadow) !important; }
+.store-visual { border-radius: 28px !important; }
+.store-status { border-radius: 999px !important; }
+.store-step-number { background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; }
+
+/* Keep logo and reveal-frame motif crisp at all sizes. */
+.gesso-wordmark img, .gh-brand img { flex: 0 0 auto; }
+.gesso-wordmark:focus-visible, .gh-brand:focus-visible { outline-offset: 6px; }
+@media (max-width: 720px) {
+  .gate-card { border-radius: 23px !important; }
+  .dash-header { align-items: center; }
+  .earnings-breakdown { padding: 20px !important; }
+  .admin-stats { grid-template-columns: repeat(2,minmax(0,1fr)) !important; }
+}
+@media (max-width: 420px) {
+  .admin-stats { grid-template-columns: 1fr !important; }
+}
+
+.lightbox-close {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+  background: rgba(25,25,28,.55);
+  color: #fff;
+  cursor: pointer;
+}
+.lightbox-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }

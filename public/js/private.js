@@ -8,7 +8,9 @@ const videoCard = document.getElementById('video-card');
 const videoElement = document.getElementById('process-video');
 const moodAudio = document.getElementById('mood-audio');
 const moodToggle = document.getElementById('mood-toggle');
-const moodRow = document.getElementById('mood-row');
+const sketchCard = document.getElementById('sketch-card');
+const sketchGalleryHint = document.getElementById('sketch-gallery-hint');
+const sketchGalleryCount = document.getElementById('sketch-gallery-count');
 const saveModal = document.getElementById('save-modal');
 const saveForm = document.getElementById('save-cloud-form');
 const saveTrigger = document.getElementById('save-trigger');
@@ -23,6 +25,8 @@ const params = new URLSearchParams(window.location.search);
 const currentWorkId = params.get('id');
 let isMoodPlaying = false;
 let isVoicePlaying = false;
+let resumeMoodAfterVoice = false;
+let resumeMoodAfterVideo = false;
 
 function readCollection() {
   try {
@@ -101,7 +105,7 @@ if (saveForm) {
       if (!response.ok) throw new Error(data.error || 'Could not save the collection');
       localStorage.setItem('gesso_buyer_email', email);
       saveModal.querySelector('.gesso-save-modal').innerHTML = `
-        <div class="save-modal-spark">✳</div>
+        <div class="save-modal-spark"><img src="logo.svg" alt="" width="38" height="38"></div>
         <span class="section-kicker">ON ITS WAY</span>
         <h2>Keep the good things close.</h2>
         <p>We've sent a private link to <strong></strong>. Your collection will be waiting there.</p>
@@ -118,29 +122,56 @@ if (saveForm) {
 }
 
 function updateMoodButton() {
+  if (!moodToggle) return;
   const icon = isMoodPlaying
-    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
-    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
-  moodToggle.innerHTML = `${icon}<span>${isMoodPlaying ? 'Sound on' : 'Play sound'}</span>`;
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm13-1 4 6m0-6-4 6"/></svg>';
+  moodToggle.innerHTML = `${icon}<span class="sound-control-label">${isMoodPlaying ? 'Sound on' : 'Turn sound on'}</span>`;
+  moodToggle.setAttribute('aria-label', isMoodPlaying ? 'Pause artist soundtrack' : 'Play artist soundtrack');
   moodToggle.setAttribute('aria-pressed', String(isMoodPlaying));
-  moodToggle.classList.toggle('active', isMoodPlaying);
+  moodToggle.title = isMoodPlaying ? 'Pause artist soundtrack' : 'Play artist soundtrack';
+  moodToggle.classList.toggle('is-playing', isMoodPlaying);
+  moodToggle.classList.toggle('needs-gesture', !isMoodPlaying);
 }
 
-moodToggle.addEventListener('click', async () => {
+async function startMoodSound() {
+  if (!moodAudio || !moodAudio.src) return false;
   try {
+    moodAudio.volume = 0.24;
+    await moodAudio.play();
+    isMoodPlaying = true;
+    updateMoodButton();
+    return true;
+  } catch (error) {
+    isMoodPlaying = false;
+    updateMoodButton();
+    console.info('The browser requires a visitor gesture before soundtrack playback.', error);
+    return false;
+  }
+}
+
+if (moodToggle) {
+  moodToggle.addEventListener('click', async () => {
+    if (!moodAudio || !moodAudio.src) return;
     if (isMoodPlaying) {
       moodAudio.pause();
       isMoodPlaying = false;
+      updateMoodButton();
     } else {
-      await moodAudio.play();
-      isMoodPlaying = true;
+      await startMoodSound();
     }
+  });
+}
+
+function pauseMoodForForegroundMedia() {
+  if (isMoodPlaying) {
+    moodAudio.pause();
+    isMoodPlaying = false;
     updateMoodButton();
-  } catch (error) {
-    console.warn('Sound could not start:', error);
-    moodToggle.textContent = 'Sound unavailable';
+    return true;
   }
-});
+  return false;
+}
 
 function createWaveform() {
   waveform.replaceChildren();
@@ -196,24 +227,32 @@ async function loadPrivateLayer() {
     }
 
     if (Array.isArray(workData.sketchUrls) && workData.sketchUrls.length > 0) {
+      sketchCard.hidden = false;
       noSketchMsg.hidden = true;
-      sketchGallery.classList.toggle('single', workData.sketchUrls.length === 1);
-      workData.sketchUrls.slice(0, 3).forEach((url, index) => {
+      const sketches = workData.sketchUrls.slice(0, 3);
+      sketches.forEach((url, index) => {
         const figure = document.createElement('figure');
         figure.className = 'sketch-item';
+        const openButton = document.createElement('button');
+        openButton.type = 'button';
+        openButton.className = 'sketch-open';
+        openButton.setAttribute('aria-label', `Expand process image ${index + 1}`);
         const image = document.createElement('img');
         image.src = url;
         image.alt = `Process image ${index + 1} from the artist`;
         image.loading = 'lazy';
         image.decoding = 'async';
-        image.addEventListener('click', () => {
+        image.addEventListener('load', () => image.classList.add('loaded'), { once: true });
+        const captionText = Array.isArray(workData.sketchCaptions)
+          ? String(workData.sketchCaptions[index] || '').trim()
+          : '';
+        openButton.appendChild(image);
+        openButton.addEventListener('click', () => {
           document.getElementById('lightbox-img').src = url;
-          document.getElementById('lightbox-caption').textContent = workData.sketchCaptions?.[index] || '';
+          document.getElementById('lightbox-caption').textContent = captionText;
           document.getElementById('lightbox').classList.add('open');
         });
-        image.addEventListener('load', () => image.classList.add('loaded'), { once: true });
-        figure.appendChild(image);
-        const captionText = workData.sketchCaptions?.[index]?.trim();
+        figure.appendChild(openButton);
         if (captionText) {
           const caption = document.createElement('figcaption');
           caption.className = 'sketch-caption';
@@ -222,6 +261,20 @@ async function loadPrivateLayer() {
         }
         sketchGallery.appendChild(figure);
       });
+      if (sketchGalleryHint && sketches.length > 1) {
+        sketchGalleryHint.hidden = false;
+        const updateGalleryCount = () => {
+          const first = sketchGallery.querySelector('.sketch-item');
+          if (!first || !sketchGalleryCount) return;
+          const step = first.getBoundingClientRect().width + 13;
+          const active = Math.min(sketches.length, Math.max(1, Math.round(sketchGallery.scrollLeft / step) + 1));
+          sketchGalleryCount.textContent = `${String(active).padStart(2, '0')} / ${String(sketches.length).padStart(2, '0')}`;
+        };
+        sketchGallery.addEventListener('scroll', updateGalleryCount, { passive: true });
+        updateGalleryCount();
+      }
+    } else {
+      sketchCard.hidden = true;
     }
 
     if (workData.videoUrl) {
@@ -236,14 +289,26 @@ async function loadPrivateLayer() {
         videoElement.classList.toggle('video-portrait', ratio < 0.9);
         videoElement.classList.toggle('video-square', ratio >= 0.9 && ratio <= 1.1);
         videoElement.classList.toggle('video-landscape', ratio > 1.1);
+        document.getElementById('video-container').dataset.orientation = ratio < 0.9 ? 'portrait' : ratio <= 1.1 ? 'square' : 'landscape';
       }, { once: true });
+      videoElement.addEventListener('play', () => { resumeMoodAfterVideo = pauseMoodForForegroundMedia(); });
+      videoElement.addEventListener('pause', async () => {
+        if (resumeMoodAfterVideo && !videoElement.ended) await startMoodSound();
+      });
+      videoElement.addEventListener('ended', async () => {
+        if (resumeMoodAfterVideo) await startMoodSound();
+      });
     }
 
     if (workData.moodAudioUrl) {
       moodAudio.src = workData.moodAudioUrl;
-      moodRow.hidden = false;
+      moodToggle.hidden = false;
       updateMoodButton();
+      // Start the artist's chosen atmosphere as the private layer opens.
+      // Browsers may block audible autoplay; the discreet header control remains available.
+      window.setTimeout(() => startMoodSound(), 180);
     }
+
   } catch (error) {
     console.error('Failed to load the private layer:', error);
     document.getElementById('dynamic-title').textContent = 'This story is taking a moment.';
@@ -260,6 +325,7 @@ playBtn.addEventListener('click', async () => {
       audioElement.pause();
       isVoicePlaying = false;
     } else {
+      resumeMoodAfterVoice = pauseMoodForForegroundMedia();
       await audioElement.play();
       isVoicePlaying = true;
     }
@@ -278,6 +344,10 @@ audioElement.addEventListener('ended', () => {
   playBtn.querySelector('.icon').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
   playBtn.setAttribute('aria-label', 'Play artist voice note');
   waveform.classList.remove('is-playing');
+  if (resumeMoodAfterVoice) startMoodSound();
+});
+audioElement.addEventListener('pause', () => {
+  if (resumeMoodAfterVoice && !audioElement.ended && !isVoicePlaying) startMoodSound();
 });
 
 loadPrivateLayer();
