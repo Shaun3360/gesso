@@ -1,99 +1,11 @@
-// --- THREE.JS GUMMY LOADER ---
-// Load Three.js lazily so the dashboard remains usable if the animation CDN is unavailable.
-const canvas = document.getElementById('loader-canvas');
+// --- GESSO LOADING MOMENT ---
 const loadingOverlay = document.getElementById('loading-overlay');
-let renderer = null;
-let geometry = null;
-let blob = null;
-let positionAttribute = null;
-let originalPositions = null;
-let clock = null;
-let animationFrameId = null;
-let loaderReady = false;
-
-async function initGummyLoader() {
-  try {
-    const THREE = await import('three');
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setSize(300, 300);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-    camera.position.z = 5;
-    geometry = new THREE.IcosahedronGeometry(1.5, 6);
-    const material = new THREE.MeshPhysicalMaterial({
-      color: 0xe9a18c,
-      roughness: 0.2,
-      metalness: 0.02,
-      clearcoat: 1,
-      clearcoatRoughness: 0.12,
-      transparent: true,
-      opacity: 0.98
-    });
-    blob = new THREE.Mesh(geometry, material);
-    scene.add(new THREE.AmbientLight(0xffffff, 1.25));
-    const keyLight = new THREE.DirectionalLight(0xfff5e8, 2.2);
-    keyLight.position.set(3, 4, 5);
-    scene.add(keyLight);
-    const fillLight = new THREE.PointLight(0xc7bddf, 1.1, 12);
-    fillLight.position.set(-3, -1, 3);
-    scene.add(fillLight);
-    scene.add(blob);
-
-    positionAttribute = geometry.attributes.position;
-    originalPositions = positionAttribute.array.slice();
-    clock = new THREE.Clock();
-    renderer.render(scene, camera);
-    loaderReady = true;
-    canvas.dataset.ready = 'true';
-    initGummyLoader.scene = scene;
-    initGummyLoader.camera = camera;
-  } catch (error) {
-    console.warn('The animated loader is unavailable; continuing with the simple loading state.', error);
-    if (canvas) canvas.hidden = true;
-  }
-}
-
-function animateLoader() {
-  if (!renderer || !blob || !positionAttribute || !clock) return;
-  const t = clock.getElapsedTime();
-  blob.scale.x = 1 + Math.sin(t * 3) * 0.08;
-  blob.scale.y = 1 + Math.cos(t * 3.5) * 0.08;
-  blob.scale.z = 1 + Math.sin(t * 2.5) * 0.08;
-
-  for (let i = 0; i < positionAttribute.count; i += 1) {
-    const ix = i * 3;
-    const iy = ix + 1;
-    const iz = ix + 2;
-    const x = originalPositions[ix];
-    const y = originalPositions[iy];
-    const z = originalPositions[iz];
-    const noise = Math.sin(x * 3 + t * 4) * Math.cos(y * 3 + t * 4) * Math.sin(z * 3 + t * 4) * 0.15;
-    positionAttribute.setXYZ(i, x + x * noise, y + y * noise, z + z * noise);
-  }
-  positionAttribute.needsUpdate = true;
-  blob.rotation.y = t * 0.6;
-  blob.rotation.x = t * 0.4;
-  renderer.render(initGummyLoader.scene, initGummyLoader.camera);
-  animationFrameId = requestAnimationFrame(animateLoader);
-}
-
 function startLoader() {
-  loadingOverlay.classList.add('open');
-  if (loaderReady && clock) {
-    clock.start();
-    animateLoader();
-  }
+  if (loadingOverlay) loadingOverlay.classList.add('open');
 }
-
 function stopLoader() {
-  loadingOverlay.classList.remove('open');
-  if (animationFrameId) cancelAnimationFrame(animationFrameId);
-  animationFrameId = null;
+  if (loadingOverlay) loadingOverlay.classList.remove('open');
 }
-
-initGummyLoader();
 
 // --- DASHBOARD LOGIC ---
 const modal = document.getElementById('modal');
@@ -115,6 +27,9 @@ const sketchInput = document.getElementById('sketch-input');
 let activeSlotIndex = -1;
 let uploadedSketches = [null, null, null];
 let existingSketches = [null, null, null];
+let existingSketchCaptions = ['', '', ''];
+const sketchCaptionInputs = [...document.querySelectorAll('.sketch-caption-input')];
+const sketchCaptionWraps = [...document.querySelectorAll('.sketch-caption-wrap')];
 
 // Logout
 document.getElementById('logout-btn').addEventListener('click', async () => {
@@ -227,6 +142,7 @@ sketchInput.addEventListener('change', (e) => {
     const currentIndex = activeSlotIndex;
     uploadedSketches[currentIndex] = file;
     existingSketches[currentIndex] = null;
+    if (sketchCaptionWraps[currentIndex]) sketchCaptionWraps[currentIndex].hidden = false;
 
     const preview = document.createElement('img');
     preview.alt = 'New process image preview';
@@ -254,6 +170,9 @@ function resetForm() {
 
   uploadedSketches = [null, null, null];
   existingSketches = [null, null, null];
+  existingSketchCaptions = ['', '', ''];
+  sketchCaptionInputs.forEach(input => { input.value = ''; });
+  sketchCaptionWraps.forEach(wrap => { wrap.hidden = true; });
   sketchSlots.forEach(slot => {
     const plus = document.createElement('span');
     plus.textContent = '+';
@@ -393,8 +312,12 @@ function renderWorkCard(work) {
     if (work.videoUrl) document.getElementById('video-box').textContent = 'Process video added · click to replace';
 
     existingSketches = [null, null, null];
+    existingSketchCaptions = ['', '', ''];
     (work.sketchUrls || []).slice(0, 3).forEach((url, index) => {
       existingSketches[index] = url;
+      existingSketchCaptions[index] = work.sketchCaptions?.[index] || '';
+      if (sketchCaptionInputs[index]) sketchCaptionInputs[index].value = existingSketchCaptions[index];
+      if (sketchCaptionWraps[index]) sketchCaptionWraps[index].hidden = false;
       const image = document.createElement('img');
       image.src = url;
       image.alt = 'Existing process image — click to replace';
@@ -453,6 +376,7 @@ form.addEventListener('submit', async (e) => {
     return existingSketches[index] || null;
   });
   formData.append('sketchPlan', JSON.stringify(sketchPlan));
+  formData.append('sketchCaptions', JSON.stringify(sketchCaptionInputs.map(input => input.value.trim().slice(0, 280))));
 
   const endpoint = isEditing ? `/api/works/${editId}/edit` : '/api/works';
 

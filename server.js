@@ -96,6 +96,7 @@ async function initDB() {
       color VARCHAR(255),
       audio_url TEXT,
       sketch_urls TEXT[],
+      sketch_captions TEXT[] NOT NULL DEFAULT '{}',
       mood_audio_url TEXT,
       video_url TEXT,
       cover_image_url TEXT
@@ -107,6 +108,7 @@ async function initDB() {
       favourite_ids TEXT[] NOT NULL DEFAULT '{}',
       notes JSONB NOT NULL DEFAULT '{}'::jsonb
     );
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS sketch_captions TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS favourite_ids TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS notes JSONB NOT NULL DEFAULT '{}'::jsonb;
 
@@ -301,6 +303,7 @@ async function toPrivateWork(work) {
     coverImageUrl,
     audioUrl,
     sketchUrls: sketchUrls.filter(Boolean),
+    sketchCaptions: Array.isArray(work.sketch_captions) ? work.sketch_captions : [],
     moodAudioUrl,
     videoUrl
   };
@@ -685,8 +688,40 @@ const uploadFields = upload.fields([
 
 app.post('/api/works', requireApiAuth, uploadFields, async (req, res) => {
   try {
+    // Keep optional captions aligned with the artist's three upload slots.
+    // The artist may upload only slot 2 or slot 3, so file order alone is not enough.
+    let sketchPlan = null;
+    let submittedSketchCaptions = [];
+    try {
+      const parsedPlan = JSON.parse(req.body.sketchPlan || 'null');
+      if (Array.isArray(parsedPlan) && parsedPlan.length === 3) sketchPlan = parsedPlan;
+    } catch (_) {}
+    try {
+      const parsedCaptions = JSON.parse(req.body.sketchCaptions || '[]');
+      if (Array.isArray(parsedCaptions)) submittedSketchCaptions = parsedCaptions;
+    } catch (_) {}
+
+    const uploadedSketchFiles = req.files?.sketches || [];
     const sketchUrls = [];
-    for (const file of (req.files?.sketches || [])) sketchUrls.push(await uploadToSupabase(file));
+    const sketchCaptions = [];
+    let uploadedSketchIndex = 0;
+    const resolvedSketchPlan = sketchPlan || [
+      ...uploadedSketchFiles.map(() => 'new'),
+      ...Array(Math.max(0, 3 - uploadedSketchFiles.length)).fill(null)
+    ];
+
+    for (const [slotIndex, item] of resolvedSketchPlan.entries()) {
+      if (item !== 'new') continue;
+      const file = uploadedSketchFiles[uploadedSketchIndex++];
+      if (!file) continue;
+      sketchUrls.push(await uploadToSupabase(file));
+      const caption = submittedSketchCaptions[slotIndex];
+      sketchCaptions.push(typeof caption === 'string' ? caption.trim().slice(0, 280) : '');
+    }
+
+    if (uploadedSketchIndex !== uploadedSketchFiles.length) {
+      return res.status(400).json({ error: 'The process-image selection did not match the uploaded files.' });
+    }
 
     const newWork = {
       id: Date.now().toString(),
@@ -697,6 +732,7 @@ app.post('/api/works', requireApiAuth, uploadFields, async (req, res) => {
       color: 'linear-gradient(45deg, #e8e4dc, #f5f3ef)',
       audio_url: req.files?.audio?.[0] ? await uploadToSupabase(req.files.audio[0]) : null,
       sketch_urls: sketchUrls,
+      sketch_captions: sketchCaptions,
       mood_audio_url: req.files?.moodAudio?.[0] ? await uploadToSupabase(req.files.moodAudio[0]) : null,
       video_url: req.files?.video?.[0] ? await uploadToSupabase(req.files.video[0]) : null,
       cover_image_url: req.files?.coverImage?.[0] ? await uploadToSupabase(req.files.coverImage[0]) : null
@@ -704,9 +740,9 @@ app.post('/api/works', requireApiAuth, uploadFields, async (req, res) => {
 
     if (!newWork.title) return res.status(400).json({ error: 'Artwork title is required.' });
     await query(
-      `INSERT INTO works (id, artist_id, title, medium, price, color, audio_url, sketch_urls, mood_audio_url, video_url, cover_image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [newWork.id, newWork.artist_id, newWork.title, newWork.medium, newWork.price, newWork.color, newWork.audio_url, newWork.sketch_urls, newWork.mood_audio_url, newWork.video_url, newWork.cover_image_url]
+      `INSERT INTO works (id, artist_id, title, medium, price, color, audio_url, sketch_urls, sketch_captions, mood_audio_url, video_url, cover_image_url)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [newWork.id, newWork.artist_id, newWork.title, newWork.medium, newWork.price, newWork.color, newWork.audio_url, newWork.sketch_urls, newWork.sketch_captions, newWork.mood_audio_url, newWork.video_url, newWork.cover_image_url]
     );
     res.status(201).json(await toPrivateWork(newWork));
   } catch (error) {
@@ -724,6 +760,7 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
     let coverPath = work.cover_image_url;
     let audioPath = work.audio_url;
     let sketchPaths = work.sketch_urls || [];
+    let sketchCaptions = Array.isArray(work.sketch_captions) ? [...work.sketch_captions] : [];
     let moodPath = work.mood_audio_url;
     let videoPath = work.video_url;
 
@@ -738,14 +775,28 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
       const uploaded = req.files?.sketches || [];
       let uploadedIndex = 0;
       const existingPaths = new Set((work.sketch_urls || []).map(value => storagePathFromValue(value) || value));
+      let submittedCaptions = [];
+      try {
+        const parsed = JSON.parse(req.body.sketchCaptions || '[]');
+        if (Array.isArray(parsed)) submittedCaptions = parsed;
+      } catch (_) {}
       sketchPaths = [];
-      for (const item of plan) {
+      sketchCaptions = [];
+      for (const [slotIndex, item] of plan.entries()) {
         if (item === 'new') {
           const file = uploaded[uploadedIndex++];
-          if (file) sketchPaths.push(await uploadToSupabase(file));
+          if (file) {
+            sketchPaths.push(await uploadToSupabase(file));
+            sketchCaptions.push(typeof submittedCaptions[slotIndex] === 'string' ? submittedCaptions[slotIndex].trim().slice(0, 280) : '');
+          }
         } else if (typeof item === 'string' && item) {
           const objectPath = storagePathFromValue(item) || item;
-          if (existingPaths.has(objectPath)) sketchPaths.push(objectPath);
+          if (existingPaths.has(objectPath)) {
+            sketchPaths.push(objectPath);
+            const supplied = submittedCaptions[slotIndex];
+            const previous = work.sketch_captions?.[slotIndex] || '';
+            sketchCaptions.push(typeof supplied === 'string' ? supplied.trim().slice(0, 280) : previous);
+          }
         }
       }
       if (uploadedIndex !== uploaded.length) {
@@ -754,20 +805,21 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
     } else if (req.files?.sketches?.length) {
       sketchPaths = [];
       for (const file of req.files.sketches.slice(0, 3)) sketchPaths.push(await uploadToSupabase(file));
+      sketchCaptions = sketchPaths.map(() => '');
     }
-    if (sketchPaths.length > 3) sketchPaths = sketchPaths.slice(0, 3);
+    if (sketchPaths.length > 3) { sketchPaths = sketchPaths.slice(0, 3); sketchCaptions = sketchCaptions.slice(0, 3); }
     if (req.files?.moodAudio?.[0]) moodPath = await uploadToSupabase(req.files.moodAudio[0]);
     if (req.files?.video?.[0]) videoPath = await uploadToSupabase(req.files.video[0]);
 
     const updated = await query(
       `UPDATE works SET title = $1, medium = $2, price = $3, cover_image_url = $4,
-       audio_url = $5, sketch_urls = $6, mood_audio_url = $7, video_url = $8
-       WHERE id = $9 AND artist_id = $10 RETURNING *`,
+       audio_url = $5, sketch_urls = $6, sketch_captions = $7, mood_audio_url = $8, video_url = $9
+       WHERE id = $10 AND artist_id = $11 RETURNING *`,
       [
         String(req.body.title || work.title).trim(),
         String(req.body.medium || work.medium).trim(),
         Math.max(1, Number.parseInt(req.body.price, 10) || Number(work.price) || 3),
-        coverPath, audioPath, sketchPaths, moodPath, videoPath, req.params.id, req.artist.id
+        coverPath, audioPath, sketchPaths, sketchCaptions, moodPath, videoPath, req.params.id, req.artist.id
       ]
     );
     res.json({ success: true, work: await toPrivateWork(updated.rows[0]) });

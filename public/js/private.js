@@ -118,7 +118,10 @@ if (saveForm) {
 }
 
 function updateMoodButton() {
-  moodToggle.innerHTML = isMoodPlaying ? '<span aria-hidden="true">Ⅱ</span> Sound on' : '<span aria-hidden="true">▶</span> Play sound';
+  const icon = isMoodPlaying
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
+  moodToggle.innerHTML = `${icon}<span>${isMoodPlaying ? 'Sound on' : 'Play sound'}</span>`;
   moodToggle.setAttribute('aria-pressed', String(isMoodPlaying));
   moodToggle.classList.toggle('active', isMoodPlaying);
 }
@@ -195,25 +198,45 @@ async function loadPrivateLayer() {
     if (Array.isArray(workData.sketchUrls) && workData.sketchUrls.length > 0) {
       noSketchMsg.hidden = true;
       sketchGallery.classList.toggle('single', workData.sketchUrls.length === 1);
-      sketchGallery.classList.toggle('double', workData.sketchUrls.length === 2);
-      sketchGallery.classList.toggle('triple', workData.sketchUrls.length >= 3);
-      workData.sketchUrls.slice(0, 3).forEach(url => {
+      workData.sketchUrls.slice(0, 3).forEach((url, index) => {
+        const figure = document.createElement('figure');
+        figure.className = 'sketch-item';
         const image = document.createElement('img');
         image.src = url;
-        image.alt = 'A process image from the artist';
+        image.alt = `Process image ${index + 1} from the artist`;
         image.loading = 'lazy';
+        image.decoding = 'async';
         image.addEventListener('click', () => {
           document.getElementById('lightbox-img').src = url;
+          document.getElementById('lightbox-caption').textContent = workData.sketchCaptions?.[index] || '';
           document.getElementById('lightbox').classList.add('open');
         });
         image.addEventListener('load', () => image.classList.add('loaded'), { once: true });
-        sketchGallery.appendChild(image);
+        figure.appendChild(image);
+        const captionText = workData.sketchCaptions?.[index]?.trim();
+        if (captionText) {
+          const caption = document.createElement('figcaption');
+          caption.className = 'sketch-caption';
+          caption.textContent = captionText;
+          figure.appendChild(caption);
+        }
+        sketchGallery.appendChild(figure);
       });
     }
 
     if (workData.videoUrl) {
       videoElement.src = workData.videoUrl;
       videoCard.hidden = false;
+      videoElement.addEventListener('loadedmetadata', () => {
+        const width = videoElement.videoWidth;
+        const height = videoElement.videoHeight;
+        if (!width || !height) return;
+        const ratio = width / height;
+        videoElement.style.aspectRatio = `${width} / ${height}`;
+        videoElement.classList.toggle('video-portrait', ratio < 0.9);
+        videoElement.classList.toggle('video-square', ratio >= 0.9 && ratio <= 1.1);
+        videoElement.classList.toggle('video-landscape', ratio > 1.1);
+      }, { once: true });
     }
 
     if (workData.moodAudioUrl) {
@@ -241,7 +264,10 @@ playBtn.addEventListener('click', async () => {
       isVoicePlaying = true;
     }
     playBtn.classList.toggle('playing', isVoicePlaying);
-    playBtn.querySelector('.icon').textContent = isVoicePlaying ? 'Ⅱ' : '▶';
+    playBtn.querySelector('.icon').innerHTML = isVoicePlaying
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
+    playBtn.setAttribute('aria-label', isVoicePlaying ? 'Pause artist voice note' : 'Play artist voice note');
     waveform.classList.toggle('is-playing', isVoicePlaying);
   } catch (error) { console.warn('Voice note could not play:', error); }
 });
@@ -249,7 +275,8 @@ playBtn.addEventListener('click', async () => {
 audioElement.addEventListener('ended', () => {
   isVoicePlaying = false;
   playBtn.classList.remove('playing');
-  playBtn.querySelector('.icon').textContent = '▶';
+  playBtn.querySelector('.icon').innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
+  playBtn.setAttribute('aria-label', 'Play artist voice note');
   waveform.classList.remove('is-playing');
 });
 
