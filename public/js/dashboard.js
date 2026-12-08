@@ -489,7 +489,7 @@ async function loadWorks() {
     document.getElementById('earnings-gesso').textContent = formatRand(totalGessoShare);
     document.getElementById('earnings-artist').textContent = formatRand(totalArtistShare);
     document.getElementById('total-unlocks').textContent = totalUnlocks.toLocaleString();
-    document.getElementById('total-tags').textContent = works.length.toLocaleString();
+    document.getElementById('total-tags').textContent = works.filter(work => !work.archivedAt).length.toLocaleString();
 
     if (!works.length) {
       const empty = document.createElement('div');
@@ -521,7 +521,7 @@ async function loadWorks() {
 
 function renderWorkCard(work) {
   const card = document.createElement('article');
-  card.className = 'work-card';
+  card.className = `work-card${work.archivedAt ? ' is-archived' : ''}`;
 
   const imageWrap = document.createElement('div');
   imageWrap.className = 'work-img';
@@ -537,6 +537,13 @@ function renderWorkCard(work) {
     mark.src = 'logo.svg';
     mark.alt = 'Gesso mark';
     imageWrap.appendChild(mark);
+  }
+
+  if (work.archivedAt) {
+    const archiveBadge = document.createElement('span');
+    archiveBadge.className = 'work-archive-badge';
+    archiveBadge.textContent = 'ARCHIVED';
+    imageWrap.appendChild(archiveBadge);
   }
 
   const info = document.createElement('div');
@@ -566,19 +573,21 @@ function renderWorkCard(work) {
   preview.rel = 'noopener';
   preview.className = 'btn-secondary';
   preview.textContent = 'Preview';
+  preview.hidden = Boolean(work.archivedAt);
   const qrButton = document.createElement('button');
   qrButton.type = 'button';
   qrButton.className = 'btn-secondary qr-btn';
   qrButton.textContent = 'QR tag';
+  qrButton.hidden = Boolean(work.archivedAt);
   const editButton = document.createElement('button');
   editButton.type = 'button';
   editButton.className = 'btn-secondary edit-btn';
   editButton.textContent = 'Edit';
-  const deleteButton = document.createElement('button');
-  deleteButton.type = 'button';
-  deleteButton.className = 'btn-secondary delete-btn';
-  deleteButton.textContent = 'Delete';
-  actions.append(preview, qrButton, editButton, deleteButton);
+  const archiveButton = document.createElement('button');
+  archiveButton.type = 'button';
+  archiveButton.className = 'btn-secondary archive-btn';
+  archiveButton.textContent = work.archivedAt ? 'Restore' : 'Archive';
+  actions.append(preview, qrButton, editButton, archiveButton);
   info.append(title, medium, stats, actions);
   card.append(imageWrap, info);
   worksGrid.appendChild(card);
@@ -615,14 +624,26 @@ function renderWorkCard(work) {
     modal.classList.add('open');
   });
 
-  deleteButton.addEventListener('click', async () => {
-    if (!confirm('Delete this artwork? This cannot be undone.')) return;
+  archiveButton.addEventListener('click', async () => {
+    const shouldArchive = !work.archivedAt;
+    const message = shouldArchive
+      ? 'Archive this artwork? It will leave public discovery and new unlocks, but existing collectors will keep access and its payment history will be preserved.'
+      : 'Restore this artwork? It will become visible in public discovery and available for new unlocks again.';
+    if (!confirm(message)) return;
+    archiveButton.disabled = true;
     try {
-      const response = await fetch(`/api/works/${encodeURIComponent(work.id)}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error('Artwork could not be deleted.');
+      const response = await fetch(`/api/works/${encodeURIComponent(work.id)}/archive`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ archived: shouldArchive })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Artwork status could not be updated.');
       await loadWorks();
     } catch (error) {
       alert(error.message);
+    } finally {
+      archiveButton.disabled = false;
     }
   });
 }

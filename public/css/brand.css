@@ -1550,3 +1550,56 @@ body.artist-preview-open { overflow: hidden; }
   .admin-transaction-artwork { max-width: 190px; }
   .gesso-store-page .store-visual { min-height: 390px; }
 }
+
+
+/* Phase 06 — protect artwork history and make payment records easier to reconcile. */
+.work-card.is-archived .work-img > img { filter: saturate(.55); opacity: .76; }
+.work-archive-badge {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  z-index: 2;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: var(--gesso-carbon);
+  color: var(--gesso-signal);
+  font: 700 9px/1 var(--gesso-ui);
+  letter-spacing: .12em;
+}
+.work-img { position: relative; }
+.archive-btn { border-color: rgba(41,46,255,.22) !important; color: var(--gesso-ultramarine) !important; }
+.admin-nav-actions { display: flex; align-items: center; gap: 18px; }
+.admin-logout-btn {
+  appearance: none;
+  border: 1px solid var(--gesso-line);
+  border-radius: 999px;
+  padding: 9px 13px;
+  background: transparent;
+  color: var(--gesso-carbon);
+  font: 600 11px var(--gesso-ui);
+  cursor: pointer;
+}
+.admin-table-heading-actions { display: flex; align-items: center; gap: 15px; }
+.admin-export-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--gesso-ultramarine);
+  color: #fff !important;
+  text-decoration: none;
+  font: 700 10px var(--gesso-ui);
+  letter-spacing: .02em;
+}
+.admin-export-link:hover { background: var(--gesso-carbon); }
+.admin-ledger-note {
+  margin: 13px 0 0;
+  color: var(--gesso-muted);
+  font: 400 11px/1.65 var(--gesso-ui);
+}
+@media (max-width: 720px) {
+  .admin-nav-actions { gap: 9px; }
+  .admin-table-heading-actions { align-items: flex-start; flex-direction: column; gap: 8px; }
+}

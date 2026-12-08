@@ -16,7 +16,7 @@
   <header class="site-nav admin-nav">
     <a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
     <span class="admin-label">THE PLATFORM STUDIO</span>
-    <a href="/" class="auth-back-link">View Gesso ↗</a>
+    <div class="admin-nav-actions"><a href="/" class="auth-back-link">View Gesso ↗</a><button type="button" id="admin-logout-btn" class="admin-logout-btn">Sign out</button></div>
   </header>
 
   <main class="admin-main page-width">
@@ -30,7 +30,7 @@
       <article class="admin-stat"><span>Artists</span><strong id="total-artists">—</strong></article>
       <article class="admin-stat"><span>Artworks</span><strong id="total-works">—</strong></article>
       <article class="admin-stat"><span>Paid unlocks</span><strong id="total-unlocks">—</strong></article>
-      <article class="admin-stat admin-stat-featured"><span>Gross paid volume</span><strong id="total-volume">R0.00</strong><small>ZAR settled through Paystack</small></article>
+      <article class="admin-stat admin-stat-featured"><span>Gross paid volume</span><strong id="total-volume">R0.00</strong><small>Successful charges verified by Paystack</small></article>
       <article class="admin-stat"><span>Payment processing fees</span><strong id="total-fees">R0.00</strong><small>Reported by Paystack</small></article>
       <article class="admin-stat"><span>Gesso share</span><strong id="platform-cut">R0.00</strong><small>15% before payment fees</small></article>
       <article class="admin-stat"><span>Artist share</span><strong id="artist-share">R0.00</strong><small>85% before payment fees</small></article>
@@ -41,7 +41,7 @@
     <section class="admin-transactions-section">
       <div class="admin-table-heading">
         <div><span class="section-kicker">THE MONEY MOVING THROUGH GESSO</span><h2>Recent payment activity</h2></div>
-        <span id="transaction-count-label" class="admin-table-count">Latest 25</span>
+        <div class="admin-table-heading-actions"><a class="admin-export-link" href="/api/admin-reconciliation.csv">Download paid ledger ↓</a><span id="transaction-count-label" class="admin-table-count">Latest 25</span></div>
       </div>
       <div class="admin-table-wrap">
         <table class="admin-table admin-transactions-table">
@@ -50,6 +50,8 @@
         </table>
       </div>
     </section>
+
+    <p class="admin-ledger-note">The ledger contains verified successful charges and the agreed 85% / 15% gross split. It is not a bank-settlement statement or a record of artist payouts.</p>
 
     <section class="admin-artists-section">
       <div class="admin-table-heading"><div><span class="section-kicker">THE PEOPLE MAKING THE WORK</span><h2>Artists on Gesso</h2></div><span id="artist-count-label" class="admin-table-count"></span></div>
@@ -141,6 +143,10 @@
         feedback.textContent = error.message;
       }
     }
+    document.getElementById('admin-logout-btn').addEventListener('click', async () => {
+      try { await fetch('/api/admin-logout', { method: 'POST', headers: { Accept: 'application/json' } }); }
+      finally { window.location.href = '/admin-login.html'; }
+    });
     loadAdminData();
   </script>
 </body>

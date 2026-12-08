@@ -665,6 +665,22 @@ async function loadCollection() {
     const response = await fetch('/api/works', { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`Could not load artwork (${response.status})`);
     allWorks = await response.json();
+    try {
+      const archivedResponse = await fetch('/api/collector/works', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ ids: getUnlockedIds() })
+      });
+      if (archivedResponse.ok) {
+        const archivedWorks = await archivedResponse.json();
+        const byId = new Map(allWorks.map(work => [String(work.id), work]));
+        archivedWorks.forEach(work => byId.set(String(work.id), work));
+        allWorks = [...byId.values()];
+      }
+    } catch (archiveError) {
+      console.warn('Archived discoveries could not be loaded:', archiveError);
+    }
     renderCollection();
     if (!cloudCollectionReady) setSyncStatus('Saved on this device. Email yourself a private link to keep it across devices.');
   } catch (error) {

@@ -29,6 +29,10 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  if (process.env.NODE_ENV === 'production' || process.env.RENDER) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000');
+  }
   next();
 });
 app.use(express.json({
@@ -65,10 +69,34 @@ function isValidEmail(email) {
   return typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 }
 
-function adminCookieSignature() {
+const ADMIN_SESSION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+function createAdminSessionCookie() {
   if (!ADMIN_PASSWORD) return '';
-  return crypto.createHmac('sha256', ADMIN_PASSWORD).update('gesso-admin-session').digest('hex');
+  const issuedAt = Date.now().toString();
+  const signature = crypto.createHmac('sha256', ADMIN_PASSWORD)
+    .update(`gesso-admin-session:${issuedAt}`)
+    .digest('hex');
+  return `${issuedAt}.${signature}`;
 }
+
+function isValidAdminSessionCookie(value) {
+  if (!ADMIN_PASSWORD || typeof value !== 'string') return false;
+  const separator = value.indexOf('.');
+  if (separator <= 0) return false;
+  const issuedAt = Number(value.slice(0, separator));
+  const suppliedSignature = value.slice(separator + 1);
+  const now = Date.now();
+  if (!Number.isSafeInteger(issuedAt) || issuedAt > now + 60_000 || now - issuedAt > ADMIN_SESSION_MAX_AGE_MS) return false;
+  if (!/^[a-f0-9]{64}$/i.test(suppliedSignature)) return false;
+  const expectedSignature = crypto.createHmac('sha256', ADMIN_PASSWORD)
+    .update(`gesso-admin-session:${issuedAt}`)
+    .digest('hex');
+  const supplied = Buffer.from(suppliedSignature, 'hex');
+  const expected = Buffer.from(expectedSignature, 'hex');
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+}
+
 
 async function initDB() {
   if (!process.env.DATABASE_URL) {
@@ -99,7 +127,8 @@ async function initDB() {
       sketch_captions JSONB NOT NULL DEFAULT '[]'::jsonb,
       mood_audio_url TEXT,
       video_url TEXT,
-      cover_image_url TEXT
+      cover_image_url TEXT,
+      archived_at TIMESTAMPTZ
     );
 
     CREATE TABLE IF NOT EXISTS collectors (
@@ -110,6 +139,7 @@ async function initDB() {
       trail_memories JSONB NOT NULL DEFAULT '{}'::jsonb
     );
     ALTER TABLE works ADD COLUMN IF NOT EXISTS sketch_captions JSONB NOT NULL DEFAULT '[]'::jsonb;
+    ALTER TABLE works ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
     DO $$
     DECLARE
       existing_type TEXT;
@@ -203,6 +233,12 @@ async function initDB() {
       expires_at TIMESTAMPTZ NOT NULL,
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
+
+    CREATE INDEX IF NOT EXISTS idx_works_active_id ON works (id DESC) WHERE archived_at IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_payments_work_status ON gesso_payments (work_id, status);
+    CREATE INDEX IF NOT EXISTS idx_payments_artist_status ON gesso_payments (artist_id, status);
+    CREATE INDEX IF NOT EXISTS idx_payments_paid_at ON gesso_payments (paid_at DESC) WHERE status = 'paid';
+    CREATE INDEX IF NOT EXISTS idx_collector_access_work_expiry ON collector_access (work_id, expires_at);
   `);
 
   console.log('PostgreSQL tables and Gesso migrations are ready.');
@@ -320,7 +356,8 @@ async function toPublicWork(work) {
     hasAudio: Boolean(work.audio_url),
     sketchCount: Array.isArray(work.sketch_urls) ? work.sketch_urls.length : 0,
     hasMoodAudio: Boolean(work.mood_audio_url),
-    hasVideo: Boolean(work.video_url)
+    hasVideo: Boolean(work.video_url),
+    archivedAt: work.archived_at || null
   };
 }
 
@@ -369,7 +406,8 @@ async function toPrivateWork(work) {
     sketchUrls: visibleSketches.map(item => item.url),
     sketchCaptions: visibleSketches.map(item => item.caption),
     moodAudioUrl,
-    videoUrl
+    videoUrl,
+    archivedAt: work.archived_at || null
   };
 }
 
@@ -385,6 +423,7 @@ async function loadArtistSession(req) {
 }
 
 function requireAuth(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   loadArtistSession(req).then(artist => {
     if (!artist) {
       res.clearCookie('artist_session', { path: '/' });
@@ -399,6 +438,7 @@ function requireAuth(req, res, next) {
 }
 
 function requireApiAuth(req, res, next) {
+  res.set('Cache-Control', 'no-store');
   loadArtistSession(req).then(artist => {
     if (!artist) return res.status(401).json({ error: 'Please sign in to your artist space.' });
     req.artist = artist;
@@ -410,13 +450,15 @@ function requireApiAuth(req, res, next) {
 }
 
 function requireAdmin(req, res, next) {
-  const valid = ADMIN_PASSWORD && req.cookies.admin_logged_in === adminCookieSignature();
+  res.set('Cache-Control', 'no-store');
+  const valid = isValidAdminSessionCookie(req.cookies.admin_logged_in);
   if (valid) return next();
   return res.redirect('/admin-login.html');
 }
 
 function requireAdminApi(req, res, next) {
-  const valid = ADMIN_PASSWORD && req.cookies.admin_logged_in === adminCookieSignature();
+  res.set('Cache-Control', 'no-store');
+  const valid = isValidAdminSessionCookie(req.cookies.admin_logged_in);
   if (valid) return next();
   return res.status(401).json({ error: 'Admin sign-in required.' });
 }
@@ -428,7 +470,8 @@ async function getUsdZarRate() {
   }
 
   const response = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=ZAR', {
-    headers: { Accept: 'application/json' }
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(12_000)
   });
   if (!response.ok) throw new Error(`Exchange-rate service returned ${response.status}`);
   const data = await response.json();
@@ -555,10 +598,15 @@ app.post('/api/admin-login', adminLoginLimiter, (req, res) => {
   const expected = Buffer.from(ADMIN_PASSWORD, 'utf8');
   const matches = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
   if (matches) {
-    res.cookie('admin_logged_in', adminCookieSignature(), secureCookieOptions(24 * 60 * 60 * 1000));
+    res.cookie('admin_logged_in', createAdminSessionCookie(), secureCookieOptions(ADMIN_SESSION_MAX_AGE_MS));
     return res.json({ success: true });
   }
   return res.status(401).json({ error: 'Incorrect password.' });
+});
+
+app.post('/api/admin-logout', requireAdminApi, (req, res) => {
+  res.clearCookie('admin_logged_in', { path: '/' });
+  res.set('Cache-Control', 'no-store').json({ success: true });
 });
 
 app.get('/dashboard.html', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
@@ -572,6 +620,16 @@ app.get('/', (req, res) => {
   return res.sendFile(path.join(__dirname, 'public', 'landing.html'));
 });
 
+app.get('/healthz', async (req, res) => {
+  try {
+    await query('SELECT 1');
+    res.set('Cache-Control', 'no-store').json({ status: 'ok' });
+  } catch (error) {
+    console.error('Health check database query failed:', error.message);
+    res.set('Cache-Control', 'no-store').status(503).json({ status: 'unavailable' });
+  }
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // Public artwork metadata. Exclusive media URLs are never included in this response.
@@ -583,6 +641,7 @@ app.get('/api/works', async (req, res) => {
        FROM works w
        LEFT JOIN artists a ON a.id = w.artist_id
        LEFT JOIN gesso_payments p ON p.work_id = w.id
+       WHERE w.archived_at IS NULL
        GROUP BY w.id, a.name
        ORDER BY w.id DESC`
     );
@@ -616,6 +675,61 @@ app.get('/api/works/:id', async (req, res) => {
   }
 });
 
+// Archived works stay available in a collector's private collection when that collector has verified access.
+app.post('/api/collector/works', collectorPreferencesLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const requestedIds = Array.isArray(req.body?.ids)
+    ? [...new Set(req.body.ids.filter(id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,50}$/.test(id)))].slice(0, 100)
+    : [];
+  if (!requestedIds.length) return res.json([]);
+
+  const directAccess = requestedIds
+    .map(workId => {
+      const token = req.cookies?.[`gesso_art_${workId}`];
+      return token ? { workId, tokenHash: sha256(token) } : null;
+    })
+    .filter(Boolean);
+  const directWorkIds = directAccess.map(item => item.workId);
+  const directTokenHashes = directAccess.map(item => item.tokenHash);
+  const collectorToken = req.cookies?.gesso_collector_session;
+  const collectorTokenHash = collectorToken ? sha256(collectorToken) : null;
+
+  try {
+    const result = await query(
+      `SELECT w.*, a.name AS artist_name,
+         COALESCE(COUNT(p.reference) FILTER (WHERE p.status = 'paid'), 0)::INTEGER AS paid_unlocks
+       FROM works w
+       LEFT JOIN artists a ON a.id = w.artist_id
+       LEFT JOIN gesso_payments p ON p.work_id = w.id
+       WHERE w.archived_at IS NOT NULL
+         AND w.id = ANY($1::varchar[])
+         AND (
+           EXISTS (
+             SELECT 1
+             FROM unnest($2::varchar[], $3::char(64)[]) AS supplied(work_id, token_hash)
+             JOIN collector_access ca ON ca.work_id = supplied.work_id AND ca.token_hash = supplied.token_hash
+             WHERE supplied.work_id = w.id AND ca.expires_at > NOW()
+           )
+           OR EXISTS (
+             SELECT 1
+             FROM collector_sessions cs
+             JOIN collectors c ON c.email = cs.email
+             WHERE cs.token_hash = $4 AND cs.expires_at > NOW()
+               AND w.id::text = ANY(c.unlocked_ids)
+           )
+         )
+       GROUP BY w.id, a.name
+       ORDER BY w.id DESC`,
+      [requestedIds, directWorkIds, directTokenHashes, collectorTokenHash]
+    );
+    const works = await Promise.all(result.rows.map(toPublicWork));
+    res.set('Cache-Control', 'no-store').json(works);
+  } catch (error) {
+    console.error('Could not load archived collector artwork:', error.message);
+    res.status(500).json({ error: 'Your archived discoveries could not be loaded.' });
+  }
+});
+
 // Kept only as an explicit rejection for old clients. Unlocks must follow verified payment.
 app.post('/api/works/:id/unlock', (req, res) => {
   res.status(410).json({ error: 'This unlock route has been retired. Complete checkout to unlock the artwork.' });
@@ -623,7 +737,7 @@ app.post('/api/works/:id/unlock', (req, res) => {
 
 app.get('/api/quote/:id', async (req, res) => {
   try {
-    const workResult = await query('SELECT id, price FROM works WHERE id = $1 LIMIT 1', [req.params.id]);
+    const workResult = await query('SELECT id, price FROM works WHERE id = $1 AND archived_at IS NULL LIMIT 1', [req.params.id]);
     if (!workResult.rows.length) return res.status(404).json({ error: 'Artwork not found.' });
     const { rate, rateDate } = await getUsdZarRate();
     const priceUSD = Number(workResult.rows[0].price) || 3;
@@ -657,7 +771,7 @@ app.get('/api/artists/:id', async (req, res) => {
        FROM works w
        LEFT JOIN artists a ON a.id = w.artist_id
        LEFT JOIN gesso_payments p ON p.work_id = w.id
-       WHERE w.artist_id = $1
+       WHERE w.artist_id = $1 AND w.archived_at IS NULL
        GROUP BY w.id, a.name
        ORDER BY w.id DESC`,
       [req.params.id]
@@ -718,6 +832,8 @@ app.get('/api/my-works', requireApiAuth, async (req, res) => {
       `SELECT w.*, a.name AS artist_name,
          COALESCE(SUM(p.amount_zar_cents) FILTER (WHERE p.status = 'paid'), 0)::BIGINT AS gross_zar_cents,
          COALESCE(SUM(p.processor_fee_zar_cents) FILTER (WHERE p.status = 'paid'), 0)::BIGINT AS processor_fee_zar_cents,
+         COALESCE(SUM(ROUND(p.amount_zar_cents * 0.85)) FILTER (WHERE p.status = 'paid'), 0)::BIGINT AS artist_share_zar_cents,
+         COALESCE(SUM(p.amount_zar_cents - ROUND(p.amount_zar_cents * 0.85)) FILTER (WHERE p.status = 'paid'), 0)::BIGINT AS platform_share_zar_cents,
          COALESCE(COUNT(p.reference) FILTER (WHERE p.status = 'paid'), 0)::INTEGER AS paid_unlocks
        FROM works w
        LEFT JOIN artists a ON a.id = w.artist_id
@@ -731,8 +847,8 @@ app.get('/api/my-works', requireApiAuth, async (req, res) => {
       ...(await toPrivateWork(work)),
       grossZar: Number(work.gross_zar_cents || 0) / 100,
       processorFeesZar: Number(work.processor_fee_zar_cents || 0) / 100,
-      artistShareZar: (Number(work.gross_zar_cents || 0) / 100) * 0.85,
-      platformShareZar: (Number(work.gross_zar_cents || 0) / 100) * 0.15,
+      artistShareZar: Number(work.artist_share_zar_cents || 0) / 100,
+      platformShareZar: Number(work.platform_share_zar_cents || 0) / 100,
       paidUnlocks: Number(work.paid_unlocks || 0)
     })));
     res.json(works);
@@ -910,15 +1026,30 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
   }
 });
 
-app.delete('/api/works/:id', requireApiAuth, async (req, res) => {
-  try {
-    const result = await query('DELETE FROM works WHERE id = $1 AND artist_id = $2', [req.params.id, req.artist.id]);
-    if (result.rowCount) return res.json({ success: true });
-    return res.status(404).json({ error: 'Artwork not found.' });
-  } catch (error) {
-    console.error('Artwork delete failed:', error.message);
-    res.status(500).json({ error: 'Artwork could not be deleted.' });
+app.patch('/api/works/:id/archive', requireApiAuth, async (req, res) => {
+  if (typeof req.body?.archived !== 'boolean') {
+    return res.status(400).json({ error: 'Choose whether this artwork should be archived or restored.' });
   }
+  const shouldArchive = req.body.archived;
+  try {
+    const result = await query(
+      `UPDATE works
+       SET archived_at = CASE WHEN $3::boolean THEN COALESCE(archived_at, NOW()) ELSE NULL END
+       WHERE id = $1 AND artist_id = $2
+       RETURNING archived_at`,
+      [req.params.id, req.artist.id, shouldArchive]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Artwork not found.' });
+    res.set('Cache-Control', 'no-store').json({ success: true, archivedAt: result.rows[0].archived_at });
+  } catch (error) {
+    console.error('Artwork archive update failed:', error.message);
+    res.status(500).json({ error: 'Artwork status could not be updated.' });
+  }
+});
+
+// Hard deletion is intentionally retired: payment and collector records must remain auditable.
+app.delete('/api/works/:id', requireApiAuth, (req, res) => {
+  res.status(410).json({ error: 'Artwork is archived instead of deleted so its payment history and collector access stay protected.' });
 });
 
 // A payment receipt email is required by Paystack; it does not create a Gesso buyer account.
@@ -930,7 +1061,7 @@ app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
   }
 
   try {
-    const workResult = await query('SELECT * FROM works WHERE id = $1 LIMIT 1', [req.params.id]);
+    const workResult = await query('SELECT * FROM works WHERE id = $1 AND archived_at IS NULL LIMIT 1', [req.params.id]);
     if (!workResult.rows.length) return res.status(404).json({ error: 'Artwork not found.' });
     const work = workResult.rows[0];
     const { rate, rateDate } = await getUsdZarRate();
@@ -958,6 +1089,7 @@ app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
         'Content-Type': 'application/json',
         Accept: 'application/json'
       },
+      signal: AbortSignal.timeout(15_000),
       body: JSON.stringify({
         reference,
         email,
@@ -973,7 +1105,7 @@ app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
         }
       })
     });
-    const providerData = await providerResponse.json();
+    const providerData = await providerResponse.json().catch(() => ({}));
     if (!providerResponse.ok || !providerData.status || !providerData.data?.authorization_url) {
       await query('UPDATE gesso_payments SET status = $1 WHERE reference = $2', ['initialization_failed', reference]);
       console.error('Paystack initialize failed:', providerData);
@@ -996,9 +1128,10 @@ app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
 async function verifyPaystackTransaction(reference, payment) {
   if (!process.env.PAYSTACK_SECRET_KEY) throw new Error('Paystack is not configured.');
   const verifyResponse = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, Accept: 'application/json' }
+    headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(15_000)
   });
-  const verifyData = await verifyResponse.json();
+  const verifyData = await verifyResponse.json().catch(() => ({}));
   const transaction = verifyData?.data;
   const valid = verifyResponse.ok && verifyData.status && transaction?.status === 'success'
     && transaction.reference === reference
@@ -1015,7 +1148,7 @@ async function markPaymentAsPaid(reference, transaction) {
     await client.query('BEGIN');
     const updated = await client.query(
       `UPDATE gesso_payments
-       SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), processor_fee_zar_cents = $1
+       SET status = 'paid', paid_at = COALESCE(paid_at, NOW()), processor_fee_zar_cents = COALESCE($1, processor_fee_zar_cents)
        WHERE reference = $2 AND status IN ('pending', 'failed')
        RETURNING work_id`,
       [Number.isFinite(Number(transaction?.fees)) ? Number(transaction.fees) : null, reference]
@@ -1367,6 +1500,67 @@ app.post('/api/order-tags', requireApiAuth, (req, res) => {
   res.status(501).json({ error: 'Tag ordering is not connected to fulfilment yet. No order or payment was placed.' });
 });
 
+function csvCell(value) {
+  let text = value === null || value === undefined ? '' : String(value);
+  if (/^[\u0000-\u0020]*[=+@\-]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+app.get('/api/admin-reconciliation.csv', requireAdminApi, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT p.reference, p.paid_at, p.amount_zar_cents, p.processor_fee_zar_cents,
+              COALESCE(w.title, 'Artwork no longer available') AS work_title,
+              COALESCE(a.name, 'Independent artist') AS artist_name
+       FROM gesso_payments p
+       LEFT JOIN works w ON w.id = p.work_id
+       LEFT JOIN artists a ON a.id = p.artist_id
+       WHERE p.status = 'paid'
+       ORDER BY p.paid_at ASC, p.reference ASC`
+    );
+
+    const headers = [
+      'Payment reference',
+      'Recorded paid at (UTC)',
+      'Artwork',
+      'Artist',
+      'Gross paid (ZAR)',
+      'Processor fee (ZAR)',
+      'Artist share 85% before fees (ZAR)',
+      'Gesso share 15% before fees (ZAR)'
+    ];
+    const lines = [headers.map(csvCell).join(',')];
+    for (const payment of result.rows) {
+      const grossCents = Math.max(0, Number(payment.amount_zar_cents) || 0);
+      const artistShareCents = Math.floor((grossCents * 85 + 50) / 100);
+      const gessoShareCents = grossCents - artistShareCents;
+      const feeCents = payment.processor_fee_zar_cents === null ? '' : (Number(payment.processor_fee_zar_cents) / 100).toFixed(2);
+      lines.push([
+        payment.reference,
+        payment.paid_at ? new Date(payment.paid_at).toISOString() : '',
+        payment.work_title,
+        payment.artist_name,
+        (grossCents / 100).toFixed(2),
+        feeCents,
+        (artistShareCents / 100).toFixed(2),
+        (gessoShareCents / 100).toFixed(2)
+      ].map(csvCell).join(','));
+    }
+
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.set({
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="gesso-paid-ledger-${dateStamp}.csv"`,
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    res.send(`\uFEFF${lines.join('\r\n')}`);
+  } catch (error) {
+    console.error('Could not export payment reconciliation:', error.message);
+    res.status(500).json({ error: 'The paid payment ledger could not be exported.' });
+  }
+});
+
 app.get('/api/admin-data', requireAdminApi, async (req, res) => {
   try {
     const [worksResult, artistsResult, paymentsResult, transactionsResult] = await Promise.all([
@@ -1375,6 +1569,8 @@ app.get('/api/admin-data', requireAdminApi, async (req, res) => {
       query(`SELECT
                COALESCE(SUM(amount_zar_cents) FILTER (WHERE status = 'paid'), 0)::BIGINT AS paid_volume_zar_cents,
                COALESCE(SUM(processor_fee_zar_cents) FILTER (WHERE status = 'paid'), 0)::BIGINT AS processor_fee_zar_cents,
+               COALESCE(SUM(ROUND(amount_zar_cents * 0.85)) FILTER (WHERE status = 'paid'), 0)::BIGINT AS artist_share_zar_cents,
+               COALESCE(SUM(amount_zar_cents - ROUND(amount_zar_cents * 0.85)) FILTER (WHERE status = 'paid'), 0)::BIGINT AS platform_share_zar_cents,
                COUNT(*) FILTER (WHERE status = 'paid')::INTEGER AS paid_transactions,
                COUNT(*) FILTER (WHERE status = 'pending')::INTEGER AS pending_transactions,
                COUNT(*) FILTER (WHERE status IN ('failed', 'initialization_failed'))::INTEGER AS failed_transactions
@@ -1411,8 +1607,8 @@ app.get('/api/admin-data', requireAdminApi, async (req, res) => {
         paidTransactions: totalUnlocks,
         pendingTransactions: Number(paymentStats.pending_transactions || 0),
         failedTransactions: Number(paymentStats.failed_transactions || 0),
-        platformShareBeforeFeesZar: paidVolumeZar * 0.15,
-        artistShareBeforeFeesZar: paidVolumeZar * 0.85
+        platformShareBeforeFeesZar: Number(paymentStats.platform_share_zar_cents || 0) / 100,
+        artistShareBeforeFeesZar: Number(paymentStats.artist_share_zar_cents || 0) / 100
       },
       artists: artistsResult.rows,
       works: worksResult.rows,
