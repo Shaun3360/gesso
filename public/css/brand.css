@@ -1331,3 +1331,177 @@ body.gesso-lightbox-open { overflow: hidden; }
   .gesso-collection-page .art-trail-card { padding: 19px; }
   .gesso-collection-page .collection-card-art { height: 78vw; }
 }
+
+/* Phase 04 — artist studio: fewer decisions, clearer creation flow. */
+.artist-form-section {
+  margin: 24px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--gesso-line);
+}
+.artist-form-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.artist-form-step {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  flex: 0 0 35px;
+  border-radius: 11px;
+  background: var(--gesso-ultramarine);
+  color: #fff;
+  font: 700 11px var(--gesso-ui);
+}
+.artist-form-section:nth-of-type(2) .artist-form-step {
+  background: var(--gesso-signal);
+  color: var(--gesso-carbon);
+}
+.artist-form-section-heading h3 {
+  margin: 0;
+  color: var(--gesso-carbon);
+  font: 400 23px/1.05 var(--gesso-display);
+}
+.artist-form-section-heading p {
+  margin: 4px 0 0;
+  color: var(--gesso-muted);
+  font: 400 11px/1.45 var(--gesso-body);
+}
+.artist-form-two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+.artist-price-input {
+  display: flex;
+  align-items: center;
+  min-height: 47px;
+  padding-left: 14px;
+  border: 1px solid var(--gesso-line-strong);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--gesso-carbon);
+}
+.artist-price-input > span {
+  color: var(--gesso-ultramarine);
+  font: 700 15px var(--gesso-ui);
+}
+.artist-price-input input {
+  min-width: 0;
+  width: 100%;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+.artist-price-input:focus-within {
+  border-color: var(--gesso-ultramarine);
+  box-shadow: 0 0 0 4px rgba(41,46,255,.09);
+}
+.artist-form-footer-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: rgba(41,46,255,.055);
+  color: var(--gesso-muted);
+  font: 500 11px/1.45 var(--gesso-body);
+}
+.artist-form-footer-mark {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  border-radius: 8px;
+  background: var(--gesso-signal);
+  color: var(--gesso-carbon);
+  font: 700 14px var(--gesso-ui);
+}
+.artist-form-actions { flex-wrap: wrap; align-items: center; }
+.artist-form-actions .artist-preview-trigger { margin-right: auto; }
+.artist-preview-trigger { border-color: rgba(41,46,255,.28) !important; color: var(--gesso-ultramarine) !important; }
+.artist-preview-trigger:hover { background: rgba(41,46,255,.06) !important; }
+
+/* Artist preview is the visitor's private layer, with a small edit-only toolbar. */
+body.artist-preview-open { overflow: hidden; }
+.artist-preview-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: none;
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--gesso-primer);
+  color: var(--gesso-carbon);
+}
+.artist-preview-overlay.open { display: grid; }
+.artist-preview-toolbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-height: 68px;
+  padding: 10px clamp(16px, 4vw, 38px);
+  background: var(--gesso-carbon);
+  color: #fff;
+  box-shadow: 0 8px 26px rgba(25,25,28,.16);
+}
+.artist-preview-toolbar-brand,
+.artist-preview-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.artist-preview-toolbar-brand strong { font: 700 12px var(--gesso-ui); }
+.artist-preview-toolbar-brand > span:last-child { color: rgba(255,255,255,.64); font: 500 10px var(--gesso-body); }
+.artist-preview-status-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--gesso-signal); box-shadow: 0 0 0 4px rgba(217,240,74,.15); }
+.artist-preview-toolbar .btn-secondary {
+  min-height: 39px;
+  padding: 0 15px;
+  border-color: rgba(255,255,255,.32) !important;
+  color: #fff !important;
+  background: transparent !important;
+  font-size: 10px;
+}
+.artist-preview-toolbar .btn-primary { min-height: 39px; padding: 0 16px; background: var(--gesso-signal) !important; border-color: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; font-size: 10px; }
+.artist-preview-stage { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.artist-preview-nav { position: relative !important; top: auto !important; }
+.artist-preview-nav-label { color: var(--gesso-ultramarine); font: 700 9px var(--gesso-ui); letter-spacing: .13em; }
+.artist-preview-main { padding-top: 46px !important; padding-bottom: 70px !important; }
+.artist-preview-main .private-intro { margin-top: 0; }
+.artist-preview-save-card { pointer-events: none; }
+.artist-preview-save-label { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
+.artist-preview-overlay .lightbox-overlay { z-index: 8; }
+.artist-preview-overlay .sound-control { display: inline-flex; align-items: center; gap: 7px; }
+.artist-preview-overlay .sound-control[hidden] { display: none !important; }
+.artist-preview-overlay .private-content-grid [hidden],
+.artist-preview-overlay .private-cover-wrap[hidden] { display: none !important; }
+
+@media (max-width: 620px) {
+  .artist-form-two-col { grid-template-columns: 1fr; gap: 0; }
+  .artist-form-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .artist-form-actions .artist-preview-trigger { grid-column: 1 / -1; grid-row: 1; margin: 0; }
+  .artist-form-actions #cancel-btn { grid-column: 1; grid-row: 2; }
+  .artist-form-actions #submit-btn { grid-column: 2; grid-row: 2; }
+  .artist-preview-toolbar { align-items: flex-start; flex-direction: column; gap: 10px; padding: 11px 14px; }
+  .artist-preview-toolbar-actions { width: 100%; }
+  .artist-preview-toolbar-actions button { flex: 1; }
+  .artist-preview-toolbar-brand > span:last-child { margin-left: auto; }
+  .artist-preview-nav { height: 62px; }
+  .artist-preview-main { padding-top: 22px !important; }
+  .artist-preview-main .private-intro { gap: 12px; }
+  .artist-preview-save-card { grid-template-columns: 1fr; }
+  .artist-preview-save-label { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .artist-preview-overlay *,
+  .artist-preview-overlay *::before,
+  .artist-preview-overlay *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

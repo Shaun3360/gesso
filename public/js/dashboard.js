@@ -20,6 +20,12 @@ const worksGrid = document.getElementById('works-grid');
 const editProfileBtn = document.getElementById('edit-profile-btn');
 const cancelProfileBtn = document.getElementById('cancel-profile-btn');
 const profileForm = document.getElementById('profile-form');
+const previewOverlay = document.getElementById('artist-preview-overlay');
+const previewWorkBtn = document.getElementById('preview-work-btn');
+let editingWork = null;
+let previewObjectUrls = [];
+let previewSketchItems = [];
+let previewLightboxIndex = 0;
 
 // Sketch Slot State
 const sketchSlots = document.querySelectorAll('.upload-slot');
@@ -157,11 +163,290 @@ sketchInput.addEventListener('change', (e) => {
   }
 });
 
+
+// --- VISITOR-STYLE ARTWORK PREVIEW ---
+const previewById = id => document.getElementById(id);
+const previewVoiceAudio = previewById('artist-preview-voice-audio');
+const previewVoicePlay = previewById('artist-preview-voice-play');
+const previewSoundtrack = previewById('artist-preview-soundtrack');
+const previewSoundToggle = previewById('preview-sound-toggle');
+const previewVideo = previewById('artist-preview-video');
+const previewVideoContainer = previewById('artist-preview-video-container');
+const previewLightbox = previewById('artist-preview-lightbox');
+
+function previewFileUrl(file) {
+  if (!file) return '';
+  const url = URL.createObjectURL(file);
+  previewObjectUrls.push(url);
+  return url;
+}
+
+function stopArtistPreviewMedia() {
+  if (previewVideoContainer) {
+    previewVideoContainer.removeAttribute('data-orientation');
+    previewVideo.style.removeProperty('aspect-ratio');
+  }
+  [previewVoiceAudio, previewSoundtrack, previewVideo].forEach(media => {
+    if (!media) return;
+    media.pause();
+    media.removeAttribute('src');
+    media.load();
+  });
+  if (previewSoundToggle) {
+    previewSoundToggle.classList.remove('is-playing', 'needs-gesture');
+    previewSoundToggle.setAttribute('aria-pressed', 'false');
+    previewSoundToggle.setAttribute('aria-label', 'Play soundtrack');
+  }
+  if (previewVoicePlay) {
+    previewVoicePlay.classList.remove('playing');
+    previewVoicePlay.setAttribute('aria-label', 'Play artist voice note');
+  }
+}
+
+function releasePreviewUrls() {
+  previewObjectUrls.forEach(url => URL.revokeObjectURL(url));
+  previewObjectUrls = [];
+}
+
+function closeArtistPreview() {
+  if (!previewOverlay) return;
+  previewOverlay.classList.remove('open');
+  previewOverlay.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('artist-preview-open');
+  if (previewLightbox) previewLightbox.classList.remove('open');
+  stopArtistPreviewMedia();
+  releasePreviewUrls();
+  if (previewWorkBtn) previewWorkBtn.focus();
+}
+
+function previewDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return '0:00';
+  return `${Math.floor(seconds / 60)}:${Math.floor(seconds % 60).toString().padStart(2, '0')}`;
+}
+
+function updatePreviewVoiceProgress() {
+  const waveform = previewById('artist-preview-waveform');
+  if (!waveform || !previewVoiceAudio) return;
+  const duration = Number.isFinite(previewVoiceAudio.duration) ? previewVoiceAudio.duration : 0;
+  const progress = duration > 0 ? previewVoiceAudio.currentTime / duration : 0;
+  [...waveform.children].forEach((bar, index) => bar.classList.toggle('is-played', (index + 1) / waveform.children.length <= progress));
+  previewById('artist-preview-voice-current').textContent = previewDuration(previewVoiceAudio.currentTime || 0);
+  previewById('artist-preview-voice-duration').textContent = previewDuration(duration);
+}
+
+function setPreviewVoiceButton(playing) {
+  if (!previewVoicePlay) return;
+  previewVoicePlay.classList.toggle('playing', playing);
+  previewVoicePlay.setAttribute('aria-label', playing ? 'Pause artist voice note' : 'Play artist voice note');
+  const icon = previewVoicePlay.querySelector('.icon');
+  if (icon) icon.innerHTML = playing
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg>';
+}
+
+function updatePreviewSoundButton(playing) {
+  if (!previewSoundToggle) return;
+  previewSoundToggle.classList.toggle('is-playing', playing);
+  previewSoundToggle.setAttribute('aria-pressed', String(playing));
+  previewSoundToggle.setAttribute('aria-label', playing ? 'Pause soundtrack' : 'Play soundtrack');
+}
+
+function openPreviewLightbox(index) {
+  if (!previewSketchItems.length || !previewLightbox) return;
+  previewLightboxIndex = (index + previewSketchItems.length) % previewSketchItems.length;
+  const item = previewSketchItems[previewLightboxIndex];
+  previewById('artist-preview-lightbox-img').src = item.url;
+  previewById('artist-preview-lightbox-caption').textContent = item.caption;
+  previewById('artist-preview-lightbox-caption').hidden = !item.caption;
+  previewById('artist-preview-lightbox-count').textContent = `${String(previewLightboxIndex + 1).padStart(2, '0')} / ${String(previewSketchItems.length).padStart(2, '0')}`;
+  previewById('artist-preview-lightbox-prev').hidden = previewSketchItems.length < 2;
+  previewById('artist-preview-lightbox-next').hidden = previewSketchItems.length < 2;
+  previewLightbox.classList.add('open');
+}
+
+function movePreviewLightbox(direction) {
+  if (!previewSketchItems.length) return;
+  openPreviewLightbox(previewLightboxIndex + direction);
+}
+
+function renderPreviewSketches(items) {
+  const card = previewById('artist-preview-sketch-card');
+  const gallery = previewById('artist-preview-sketch-gallery');
+  const hint = previewById('artist-preview-sketch-hint');
+  const count = previewById('artist-preview-sketch-count');
+  gallery.replaceChildren();
+  previewSketchItems = items;
+  card.hidden = !items.length;
+  if (!items.length) return;
+
+  gallery.classList.remove('is-single', 'is-double', 'is-triple');
+  gallery.classList.add(items.length === 1 ? 'is-single' : items.length === 2 ? 'is-double' : 'is-triple');
+  items.forEach((item, index) => {
+    const figure = document.createElement('figure');
+    figure.className = 'sketch-item';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'sketch-open';
+    button.setAttribute('aria-label', `Expand process image ${index + 1}`);
+    const image = document.createElement('img');
+    image.src = item.url;
+    image.alt = item.caption || `Process image ${index + 1}`;
+    image.classList.add('loaded');
+    button.appendChild(image);
+    button.addEventListener('click', () => openPreviewLightbox(index));
+    figure.appendChild(button);
+    if (item.caption) {
+      const caption = document.createElement('figcaption');
+      caption.className = 'sketch-caption';
+      caption.textContent = item.caption;
+      figure.appendChild(caption);
+    }
+    gallery.appendChild(figure);
+  });
+  hint.hidden = items.length < 2;
+  if (items.length > 1) count.textContent = `01 / ${String(items.length).padStart(2, '0')}`;
+}
+
+function renderArtistPreview() {
+  closeArtistPreview();
+  const formValue = id => (previewById(id)?.value || '').trim();
+  const fileFor = name => form.querySelector(`input[name="${name}"]`)?.files?.[0] || null;
+  const title = formValue('form-title') || 'Your artwork title';
+  const medium = formValue('form-medium');
+  const artistName = (previewById('header-artist-name')?.textContent || '').trim();
+  previewById('preview-publish-btn').textContent = editingWork ? 'Save changes' : 'Publish artwork';
+  previewById('artist-preview-title').textContent = title;
+  previewById('artist-preview-byline').textContent = [artistName && artistName !== 'Loading...' ? artistName : 'Your name', medium].filter(Boolean).join(' · ');
+
+  const coverFile = fileFor('coverImage');
+  const coverUrl = previewFileUrl(coverFile) || editingWork?.coverImageUrl || '';
+  const coverWrap = previewById('artist-preview-cover-wrap');
+  const coverImage = previewById('artist-preview-cover');
+  coverWrap.hidden = !coverUrl;
+  if (coverUrl) coverImage.src = coverUrl;
+  else coverImage.removeAttribute('src');
+
+  const voiceUrl = previewFileUrl(fileFor('audio')) || editingWork?.audioUrl || '';
+  const voiceCard = previewById('artist-preview-voice-card');
+  voiceCard.hidden = !voiceUrl;
+  if (voiceUrl) {
+    previewVoiceAudio.src = voiceUrl;
+    const waveform = previewById('artist-preview-waveform');
+    waveform.replaceChildren();
+    for (let index = 0; index < 42; index += 1) {
+      const bar = document.createElement('span');
+      bar.className = 'voice-wave-bar';
+      bar.style.setProperty('--bar-height', `${22 + ((index * 17) % 65)}%`);
+      bar.style.setProperty('--bar-delay', `${index * 0.028}s`);
+      waveform.appendChild(bar);
+    }
+    previewVoiceAudio.onloadedmetadata = updatePreviewVoiceProgress;
+    previewVoiceAudio.ontimeupdate = updatePreviewVoiceProgress;
+  }
+
+  const sketches = [];
+  for (let index = 0; index < 3; index += 1) {
+    const file = uploadedSketches[index];
+    const url = previewFileUrl(file) || existingSketches[index] || '';
+    if (url) sketches.push({ url, caption: (sketchCaptionInputs[index] ? sketchCaptionInputs[index].value : existingSketchCaptions[index]).trim() });
+  }
+  renderPreviewSketches(sketches);
+
+  const videoUrl = previewFileUrl(fileFor('video')) || editingWork?.videoUrl || '';
+  const videoCard = previewById('artist-preview-video-card');
+  videoCard.hidden = !videoUrl;
+  if (videoUrl) {
+    previewVideo.src = videoUrl;
+    previewVideo.onloadedmetadata = () => {
+      const width = previewVideo.videoWidth;
+      const height = previewVideo.videoHeight;
+      if (!width || !height) return;
+      const ratio = width / height;
+      const orientation = ratio < .9 ? 'portrait' : ratio <= 1.1 ? 'square' : 'landscape';
+      previewVideoContainer.dataset.orientation = orientation;
+      previewVideo.style.aspectRatio = `${width} / ${height}`;
+    };
+  }
+
+  const moodUrl = previewFileUrl(fileFor('moodAudio')) || editingWork?.moodAudioUrl || '';
+  previewSoundToggle.hidden = !moodUrl;
+  if (moodUrl) {
+    previewSoundtrack.src = moodUrl;
+    previewSoundtrack.loop = true;
+  }
+
+  const contentGrid = previewById('artist-preview-content-grid');
+  contentGrid.classList.toggle('has-voice', Boolean(voiceUrl));
+  contentGrid.classList.toggle('has-video', Boolean(videoUrl));
+  previewOverlay.classList.add('open');
+  previewOverlay.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('artist-preview-open');
+  previewById('preview-back-btn').focus();
+}
+
+if (previewWorkBtn) previewWorkBtn.addEventListener('click', renderArtistPreview);
+previewById('preview-back-btn').addEventListener('click', closeArtistPreview);
+previewById('artist-preview-overlay').addEventListener('click', event => {
+  if (event.target === previewOverlay) closeArtistPreview();
+});
+previewById('preview-publish-btn').addEventListener('click', () => {
+  closeArtistPreview();
+  window.setTimeout(() => form.requestSubmit(previewById('submit-btn')), 40);
+});
+previewById('artist-preview-lightbox-close').addEventListener('click', () => previewLightbox.classList.remove('open'));
+previewById('artist-preview-lightbox-prev').addEventListener('click', () => movePreviewLightbox(-1));
+previewById('artist-preview-lightbox-next').addEventListener('click', () => movePreviewLightbox(1));
+previewLightbox.addEventListener('click', event => { if (event.target === previewLightbox) previewLightbox.classList.remove('open'); });
+previewById('artist-preview-lightbox-img').addEventListener('click', () => movePreviewLightbox(1));
+
+previewVoicePlay.addEventListener('click', async () => {
+  if (!previewVoiceAudio?.src) return;
+  if (previewVoiceAudio.paused) {
+    previewSoundtrack.pause();
+    updatePreviewSoundButton(false);
+    try { await previewVoiceAudio.play(); setPreviewVoiceButton(true); }
+    catch (_) { setPreviewVoiceButton(false); }
+  } else {
+    previewVoiceAudio.pause();
+    setPreviewVoiceButton(false);
+  }
+});
+previewVoiceAudio.addEventListener('pause', () => setPreviewVoiceButton(false));
+previewVoiceAudio.addEventListener('ended', () => { setPreviewVoiceButton(false); updatePreviewVoiceProgress(); });
+previewSoundToggle.addEventListener('click', async () => {
+  if (!previewSoundtrack.src) return;
+  if (previewSoundtrack.paused) {
+    previewVoiceAudio.pause();
+    previewVideo.pause();
+    setPreviewVoiceButton(false);
+    try { await previewSoundtrack.play(); updatePreviewSoundButton(true); }
+    catch (_) { previewSoundToggle.classList.add('needs-gesture'); updatePreviewSoundButton(false); }
+  } else {
+    previewSoundtrack.pause();
+    updatePreviewSoundButton(false);
+  }
+});
+previewSoundtrack.addEventListener('pause', () => updatePreviewSoundButton(false));
+previewSoundtrack.addEventListener('play', () => updatePreviewSoundButton(true));
+previewVideo.addEventListener('play', () => { previewSoundtrack.pause(); updatePreviewSoundButton(false); previewVoiceAudio.pause(); setPreviewVoiceButton(false); });
+
+document.addEventListener('keydown', event => {
+  if (!previewOverlay.classList.contains('open')) return;
+  if (event.key === 'Escape') {
+    if (previewLightbox.classList.contains('open')) previewLightbox.classList.remove('open');
+    else closeArtistPreview();
+  }
+  if (previewLightbox.classList.contains('open') && event.key === 'ArrowLeft') movePreviewLightbox(-1);
+  if (previewLightbox.classList.contains('open') && event.key === 'ArrowRight') movePreviewLightbox(1);
+});
+
 function resetForm() {
+  closeArtistPreview();
+  editingWork = null;
   form.reset();
   document.getElementById('edit-id').value = '';
-  document.getElementById('modal-title').textContent = 'Add New Work';
-  document.getElementById('submit-btn').textContent = 'Publish';
+  document.getElementById('modal-title').textContent = 'Add an artwork';
+  document.getElementById('submit-btn').textContent = 'Publish artwork';
   
   fileMappings.forEach(map => {
     const box = document.getElementById(map.box);
@@ -302,6 +587,7 @@ function renderWorkCard(work) {
 
   editButton.addEventListener('click', () => {
     resetForm();
+    editingWork = work;
     document.getElementById('edit-id').value = work.id;
     document.getElementById('form-title').value = work.title || '';
     document.getElementById('form-medium').value = work.medium || '';
@@ -364,8 +650,15 @@ form.addEventListener('submit', async (e) => {
   const submitBtn = document.getElementById('submit-btn');
   const editId = document.getElementById('edit-id').value;
   const isEditing = editId !== '';
-  
+  const newCover = form.querySelector('input[name="coverImage"]')?.files?.[0];
+  if (!newCover && !editingWork?.coverImageUrl) {
+    alert('Add a photo of the artwork before publishing.');
+    return;
+  }
+
   modal.classList.remove('open');
+  submitBtn.disabled = true;
+  submitBtn.textContent = isEditing ? 'Saving…' : 'Publishing…';
   startLoader();
 
   const formData = new FormData(form);
@@ -391,12 +684,15 @@ form.addEventListener('submit', async (e) => {
     await loadWorks();
     resetForm();
     stopLoader();
+    submitBtn.disabled = false;
     if (!isEditing && data.id) openQrModal(data.id);
 
   } catch (error) {
     console.error('Failed to save artwork:', error);
     alert(error.message || 'Upload failed. Please try again.');
     stopLoader();
+    submitBtn.disabled = false;
+    submitBtn.textContent = isEditing ? 'Save changes' : 'Publish artwork';
     modal.classList.add('open');
   }
 });

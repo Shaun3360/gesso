@@ -149,75 +149,166 @@
       
       <form id="work-form" enctype="multipart/form-data">
         <input type="hidden" id="edit-id" value="">
-        
-        <div class="form-group">
-          <label>Artwork Title</label>
-          <input type="text" name="title" id="form-title" placeholder="e.g. The Weight of Light" required>
-        </div>
-        <div class="form-group">
-          <label>Medium & Year</label>
-          <input type="text" name="medium" id="form-medium" placeholder="e.g. Acrylic on canvas, 2025" required>
-        </div>
-        <div class="form-group">
-          <label>Price to unlock (USD $)</label>
-          <input type="number" name="price" id="form-price" value="3" min="1" step="1" required>
-          <p class="field-hint">Your price is set in USD. South African checkout converts it to Rand before the visitor pays.</p>
-        </div>
-        
-        <div class="form-group file-upload">
-          <label>Cover Image (Thumbnail)</label>
-          <input type="file" name="coverImage" accept="image/*" class="file-input">
-          <div class="upload-box" id="cover-box">Click to upload .jpg or .png</div>
-        </div>
-        <div class="form-group file-upload">
-          <label>Artist Voice Note (Audio)</label>
-          <input type="file" name="audio" accept="audio/*" class="file-input">
-          <div class="upload-box" id="audio-box">Click to upload .mp3 or .m4a</div>
-        </div>
 
-        <!-- NEW 3-SLOT UPLOAD -->
-        <div class="form-group sketch-process-field">
-          <label>Behind the canvas <span class="optional-label">Up to 3 images</span></label>
-          <p class="field-hint">Show a sketch, a detail, a happy accident or a moment from the studio. Add a little note if it helps tell the story. Captions are optional.</p>
-          <div class="slots-grid" id="sketch-slots">
-            <div class="sketch-upload-item">
-              <div class="upload-slot" data-index="0"><span>+</span><p>Add image</p></div>
-              <label class="sketch-caption-wrap" data-index="0" hidden>Optional note
-                <textarea class="sketch-caption-input" data-index="0" maxlength="280" rows="2" placeholder="What should someone notice about this one?"></textarea>
-              </label>
+        <section class="artist-form-section" aria-labelledby="artwork-details-heading">
+          <div class="artist-form-section-heading">
+            <span class="artist-form-step">01</span>
+            <div><h3 id="artwork-details-heading">The artwork</h3><p>Start with the piece itself.</p></div>
+          </div>
+          <div class="form-group">
+            <label for="form-title">Artwork title</label>
+            <input type="text" name="title" id="form-title" placeholder="e.g. The Weight of Light" required>
+          </div>
+          <div class="form-group">
+            <label for="form-medium">Medium & year</label>
+            <input type="text" name="medium" id="form-medium" placeholder="e.g. Acrylic on canvas, 2025" required>
+          </div>
+          <div class="artist-form-two-col">
+            <div class="form-group">
+              <label for="form-price">Unlock price · USD</label>
+              <div class="artist-price-input"><span>$</span><input type="number" name="price" id="form-price" value="3" min="1" step="1" required></div>
+              <p class="field-hint">Visitors see the local payment amount before checkout.</p>
             </div>
-            <div class="sketch-upload-item">
-              <div class="upload-slot" data-index="1"><span>+</span><p>Add image</p></div>
-              <label class="sketch-caption-wrap" data-index="1" hidden>Optional note
-                <textarea class="sketch-caption-input" data-index="1" maxlength="280" rows="2" placeholder="A thought, a detail or a little story…"></textarea>
-              </label>
-            </div>
-            <div class="sketch-upload-item">
-              <div class="upload-slot" data-index="2"><span>+</span><p>Add image</p></div>
-              <label class="sketch-caption-wrap" data-index="2" hidden>Optional note
-                <textarea class="sketch-caption-input" data-index="2" maxlength="280" rows="2" placeholder="What happened before the finished work?"></textarea>
-              </label>
+            <div class="form-group file-upload">
+              <label>Artwork image</label>
+              <input type="file" name="coverImage" accept="image/*" class="file-input">
+              <div class="upload-box" id="cover-box">Add the artwork image</div>
             </div>
           </div>
-          <input type="file" id="sketch-input" accept="image/*" class="file-input">
-        </div>
+        </section>
 
-        <div class="form-group file-upload">
-          <label>Artist soundtrack (Optional)</label>
-          <input type="file" name="moodAudio" accept="audio/*" class="file-input">
-          <div class="upload-box" id="mood-box">Click to upload ambient background music</div>
-        </div>
-        <div class="form-group file-upload">
-          <label>Process Video (Optional)</label>
-          <input type="file" name="video" accept="video/*" class="file-input">
-          <div class="upload-box" id="video-box">Click to upload a video (Max 10 mins)</div>
-        </div>
+        <section class="artist-form-section" aria-labelledby="private-layer-heading">
+          <div class="artist-form-section-heading">
+            <span class="artist-form-step">02</span>
+            <div><h3 id="private-layer-heading">The private layer</h3><p>Choose what visitors get to discover. Everything here is optional.</p></div>
+          </div>
+          <div class="form-group file-upload">
+            <label>Artist voice note <span class="optional-label">Optional</span></label>
+            <input type="file" name="audio" accept="audio/*" class="file-input">
+            <div class="upload-box" id="audio-box">Add a voice note</div>
+          </div>
 
-        <div class="modal-actions">
+          <div class="form-group sketch-process-field">
+            <label>Behind the canvas <span class="optional-label">Up to 3 images</span></label>
+            <p class="field-hint">Sketches, details or moments from the making. Add a note to any image if you'd like.</p>
+            <div class="slots-grid" id="sketch-slots">
+              <div class="sketch-upload-item">
+                <div class="upload-slot" data-index="0"><span>+</span><p>Add image</p></div>
+                <label class="sketch-caption-wrap" data-index="0" hidden>Optional note
+                  <textarea class="sketch-caption-input" data-index="0" maxlength="280" rows="2" placeholder="What should someone notice?"></textarea>
+                </label>
+              </div>
+              <div class="sketch-upload-item">
+                <div class="upload-slot" data-index="1"><span>+</span><p>Add image</p></div>
+                <label class="sketch-caption-wrap" data-index="1" hidden>Optional note
+                  <textarea class="sketch-caption-input" data-index="1" maxlength="280" rows="2" placeholder="A detail or a little story…"></textarea>
+                </label>
+              </div>
+              <div class="sketch-upload-item">
+                <div class="upload-slot" data-index="2"><span>+</span><p>Add image</p></div>
+                <label class="sketch-caption-wrap" data-index="2" hidden>Optional note
+                  <textarea class="sketch-caption-input" data-index="2" maxlength="280" rows="2" placeholder="What happened before the final piece?"></textarea>
+                </label>
+              </div>
+            </div>
+            <input type="file" id="sketch-input" accept="image/*" class="file-input">
+          </div>
+
+          <div class="artist-form-two-col">
+            <div class="form-group file-upload">
+              <label>Artist soundtrack <span class="optional-label">Optional</span></label>
+              <input type="file" name="moodAudio" accept="audio/*" class="file-input">
+              <div class="upload-box" id="mood-box">Add a soundtrack</div>
+            </div>
+            <div class="form-group file-upload">
+              <label>Studio video <span class="optional-label">Optional</span></label>
+              <input type="file" name="video" accept="video/*" class="file-input">
+              <div class="upload-box" id="video-box">Add a process video</div>
+            </div>
+          </div>
+        </section>
+
+        <div class="artist-form-footer-note"><span class="artist-form-footer-mark" aria-hidden="true">↗</span><span>Preview it as a visitor before you publish. You can change anything later.</span></div>
+        <div class="modal-actions artist-form-actions">
           <button type="button" id="cancel-btn" class="btn-secondary">Cancel</button>
-          <button type="submit" id="submit-btn" class="btn-primary">Publish</button>
+          <button type="button" id="preview-work-btn" class="btn-secondary artist-preview-trigger">Preview as visitor</button>
+          <button type="submit" id="submit-btn" class="btn-primary">Publish artwork</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ARTIST PREVIEW: mirrors the visitor's unlocked artwork experience without publishing. -->
+  <div id="artist-preview-overlay" class="artist-preview-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Preview your private artwork experience">
+    <div class="artist-preview-toolbar">
+      <div class="artist-preview-toolbar-brand">
+        <span class="artist-preview-status-dot"></span>
+        <strong>Visitor preview</strong>
+        <span>Only you can see this</span>
+      </div>
+      <div class="artist-preview-toolbar-actions">
+        <button type="button" id="preview-back-btn" class="btn-secondary">Back to editing</button>
+        <button type="button" id="preview-publish-btn" class="btn-primary">Publish artwork</button>
+      </div>
+    </div>
+    <div class="artist-preview-stage">
+      <header class="site-nav private-nav artist-preview-nav">
+        <a href="/" class="gesso-wordmark" aria-label="Gesso"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a>
+        <div class="gate-nav-actions">
+          <button id="preview-sound-toggle" class="sound-control" type="button" hidden aria-label="Play soundtrack" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6l-5 4H4Zm12-1a5 5 0 0 1 0 6m2-9a9 9 0 0 1 0 12"/></svg><span>Soundtrack</span></button>
+          <span class="artist-preview-nav-label">THE PRIVATE LAYER</span>
+        </div>
+      </header>
+      <main class="private-main page-width gesso-private-page artist-preview-main">
+        <section class="private-intro">
+          <div class="private-intro-copy">
+            <span class="private-unlocked-label">YOU'RE INSIDE</span>
+            <h1 id="artist-preview-title">Your artwork title</h1>
+            <p class="private-byline" id="artist-preview-byline"></p>
+            <p class="private-intro-note">The story, process and sound behind this piece.</p>
+          </div>
+          <div class="private-collector-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5v38M5 24h38M10.6 10.6l26.8 26.8m0-26.8L10.6 37.4"/></svg><small>A GESSO<br>DISCOVERY</small></div>
+        </section>
+        <figure class="private-cover-wrap" id="artist-preview-cover-wrap" hidden>
+          <img id="artist-preview-cover" alt="Artwork preview"><figcaption>THE WORK, AS YOU FIRST FOUND IT</figcaption>
+        </figure>
+        <section class="private-content-grid" id="artist-preview-content-grid">
+          <article class="private-content-card voice-card" id="artist-preview-voice-card" hidden>
+            <div class="content-card-topline"><span class="content-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg></span><span class="section-kicker">A NOTE FROM THE ARTIST</span></div>
+            <h2>Hear it in the artist's own words.</h2>
+            <p>The thoughts behind the work, in the artist's own voice.</p>
+            <div class="voice-player">
+              <button id="artist-preview-voice-play" class="voice-play-button" type="button" aria-label="Play artist voice note"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span></button>
+              <div class="voice-track"><div class="voice-waveform" id="artist-preview-waveform" aria-hidden="true"></div><div class="voice-track-meta"><span>ARTIST VOICE</span><span id="artist-preview-voice-current">0:00</span><span id="artist-preview-voice-duration">0:00</span></div></div>
+            </div>
+            <audio id="artist-preview-voice-audio" preload="metadata"></audio>
+          </article>
+          <article class="private-content-card sketches-card" id="artist-preview-sketch-card" hidden>
+            <div class="content-card-topline"><span class="content-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><span class="section-kicker">BEHIND THE CANVAS</span></div>
+            <h2>The work before the work.</h2>
+            <p>Sketches, experiments and moments from the making.</p>
+            <div id="artist-preview-sketch-gallery" class="sketch-gallery" aria-label="Preview of artist process images"></div>
+            <div class="sketch-gallery-hint" id="artist-preview-sketch-hint" hidden><span>Swipe to explore the process</span><span id="artist-preview-sketch-count">01 / 01</span></div>
+          </article>
+          <article class="private-content-card video-card" id="artist-preview-video-card" hidden>
+            <div class="content-card-topline"><span class="content-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></span><span class="section-kicker">INSIDE THE STUDIO</span></div>
+            <h2>Inside the studio.</h2><p>See how this piece came together.</p>
+            <div class="video-container" id="artist-preview-video-container"><video id="artist-preview-video" controls playsinline preload="metadata"></video></div>
+          </article>
+        </section>
+        <audio id="artist-preview-soundtrack" loop preload="none"></audio>
+        <section class="keep-discovery-card artist-preview-save-card">
+          <div class="keep-discovery-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5v19M2.5 12h19M5.3 5.3l13.4 13.4m0-13.4L5.3 18.7"/></svg></div>
+          <div><span class="section-kicker">SOMETHING TO KEEP</span><h2>This little moment can come with you.</h2><p>Save the artwork to your Gesso collection and come back to its story whenever you like.</p></div>
+          <span class="button button-dark artist-preview-save-label">Save to my collection ↗</span>
+        </section>
+      </main>
+    </div>
+    <div id="artist-preview-lightbox" class="lightbox-overlay" role="dialog" aria-modal="true" aria-label="Expanded process image">
+      <button type="button" id="artist-preview-lightbox-close" class="lightbox-close" aria-label="Close expanded image"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      <button type="button" id="artist-preview-lightbox-prev" class="lightbox-nav-button lightbox-nav-previous" aria-label="Previous image" hidden><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+      <figure class="lightbox-figure"><img id="artist-preview-lightbox-img" alt="Expanded process image"><div class="lightbox-caption-row"><figcaption id="artist-preview-lightbox-caption"></figcaption><span id="artist-preview-lightbox-count" class="lightbox-counter"></span></div></figure>
+      <button type="button" id="artist-preview-lightbox-next" class="lightbox-nav-button lightbox-nav-next" aria-label="Next image" hidden><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
   </div>
 
