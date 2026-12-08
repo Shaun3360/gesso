@@ -75,6 +75,24 @@ async function loadWork() {
   }
 
   try {
+    // A Paystack webhook can confirm a charge even when the visitor's browser
+    // never completes the callback redirect. The browser-bound token is set
+    // when checkout starts, but the server only honours it after payment is
+    // independently verified. Check it before public discovery so archived
+    // works already unlocked by this visitor remain reachable too.
+    try {
+      const accessResponse = await fetch(`/api/works/${encodeURIComponent(workId)}`, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin'
+      });
+      if (accessResponse.ok) {
+        window.location.replace(`/art.html?id=${encodeURIComponent(workId)}&owned=true`);
+        return;
+      }
+    } catch (accessError) {
+      console.warn('Could not check an existing artwork unlock:', accessError);
+    }
+
     const response = await fetch('/api/works', { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`Could not load artwork (${response.status})`);
     const works = await response.json();

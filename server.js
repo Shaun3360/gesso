@@ -8,11 +8,14 @@ require('dotenv').config();
 const { Resend } = require('resend');
 const { createClient } = require('@supabase/supabase-js');
 const { Pool } = require('pg');
+const { verifyPaystackWebhookSignature } = require('./lib/paystack-webhook');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const STORAGE_BUCKET = 'artwork-media';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+const PAYSTACK_WEBHOOK_SECRET = process.env.PAYSTACK_WEBHOOK_SECRET || '';
+const PAYSTACK_WEBHOOK_SECRET_PREVIOUS = process.env.PAYSTACK_WEBHOOK_SECRET_PREVIOUS || '';
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY)
@@ -487,7 +490,12 @@ async function hasCollectorAccess(req, workId) {
   const directToken = req.cookies[`gesso_art_${workId}`];
   if (directToken) {
     const direct = await query(
-      'SELECT 1 FROM collector_access WHERE token_hash = $1 AND work_id = $2 AND expires_at > NOW() LIMIT 1',
+      `SELECT 1
+       FROM collector_access ca
+       JOIN gesso_payments p ON p.reference = ca.payment_reference
+       WHERE ca.token_hash = $1 AND ca.work_id = $2 AND ca.expires_at > NOW()
+         AND p.status = 'paid'
+       LIMIT 1`,
       [sha256(directToken), String(workId)]
     );
     if (direct.rows.length) return true;
@@ -656,6 +664,7 @@ app.get('/api/works', async (req, res) => {
 
 // A full artwork payload is only available after a verified payment or verified collection link.
 app.get('/api/works/:id', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
   try {
     if (!(await hasCollectorAccess(req, req.params.id))) {
       return res.status(401).json({ error: 'Unlock this artwork to step inside.' });
@@ -708,6 +717,7 @@ app.post('/api/collector/works', collectorPreferencesLimiter, async (req, res) =
              SELECT 1
              FROM unnest($2::varchar[], $3::char(64)[]) AS supplied(work_id, token_hash)
              JOIN collector_access ca ON ca.work_id = supplied.work_id AND ca.token_hash = supplied.token_hash
+             JOIN gesso_payments gp ON gp.reference = ca.payment_reference AND gp.status = 'paid'
              WHERE supplied.work_id = w.id AND ca.expires_at > NOW()
            )
            OR EXISTS (
@@ -1112,7 +1122,19 @@ app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
       return res.status(502).json({ error: providerData.message || 'Secure checkout could not be started.' });
     }
 
-    res.json({
+    // Prepare a browser-bound access token before the visitor leaves for
+    // Paystack. It remains unusable until the matching payment is verified
+    // and marked paid, which also allows webhook-only confirmation to restore
+    // access if the visitor never makes it back through the callback URL.
+    const accessToken = crypto.randomBytes(32).toString('hex');
+    await query(
+      `INSERT INTO collector_access (token_hash, work_id, payment_reference, expires_at)
+       VALUES ($1, $2, $3, NOW() + INTERVAL '365 days')`,
+      [sha256(accessToken), work.id, reference]
+    );
+    res.cookie(`gesso_art_${work.id}`, accessToken, secureCookieOptions(365 * 24 * 60 * 60 * 1000));
+
+    res.set('Cache-Control', 'no-store').json({
       url: providerData.data.authorization_url,
       reference,
       amountZar: (amountZarCents / 100).toFixed(2),
@@ -1168,26 +1190,42 @@ async function markPaymentAsPaid(reference, transaction) {
 
 // Paystack webhook: signed and idempotent, so a paid transaction is recorded even if the visitor closes checkout before returning.
 app.post('/api/paystack/webhook', async (req, res) => {
-  const secret = process.env.PAYSTACK_SECRET_KEY;
-  const signature = req.get('x-paystack-signature') || '';
-  if (!secret || !req.rawBody || !signature) return res.sendStatus(401);
+  const signatureIsValid = verifyPaystackWebhookSignature({
+    rawBody: req.rawBody,
+    signatureHeader: req.get('Paystack-Signature') || '',
+    legacySignatureHeader: req.get('x-paystack-signature') || '',
+    webhookSecret: PAYSTACK_WEBHOOK_SECRET,
+    previousWebhookSecret: PAYSTACK_WEBHOOK_SECRET_PREVIOUS,
+    apiSecret: process.env.PAYSTACK_SECRET_KEY || ''
+  });
+  if (!signatureIsValid) return res.sendStatus(401);
 
-  const expected = crypto.createHmac('sha512', secret).update(req.rawBody).digest('hex');
-  const suppliedBuffer = Buffer.from(signature, 'utf8');
-  const expectedBuffer = Buffer.from(expected, 'utf8');
-  if (suppliedBuffer.length !== expectedBuffer.length || !crypto.timingSafeEqual(suppliedBuffer, expectedBuffer)) {
-    return res.sendStatus(401);
-  }
-
-  if (req.body?.event !== 'charge.success') return res.sendStatus(200);
-  const reference = String(req.body?.data?.reference || '');
+  const event = String(req.body?.event || '');
+  const reference = String(req.body?.data?.reference || req.body?.data?.transaction_reference || '');
   if (!reference) return res.sendStatus(200);
 
   try {
+    if (event === 'charge.failed') {
+      await query(
+        `UPDATE gesso_payments SET status = 'failed'
+         WHERE reference = $1 AND status = 'pending'`,
+        [reference]
+      );
+      return res.sendStatus(200);
+    }
+
+    if (event !== 'charge.success') return res.sendStatus(200);
+
     const result = await query('SELECT * FROM gesso_payments WHERE reference = $1 LIMIT 1', [reference]);
-    if (!result.rows.length) return res.sendStatus(200);
+    if (!result.rows.length) {
+      console.warn('Paystack sent a successful charge for an unknown Gesso reference:', reference);
+      return res.sendStatus(200);
+    }
     const { valid, transaction } = await verifyPaystackTransaction(reference, result.rows[0]);
-    if (!valid) return res.sendStatus(200);
+    if (!valid) {
+      console.warn('Paystack charge.success did not match its Gesso payment record:', reference);
+      return res.sendStatus(200);
+    }
     await markPaymentAsPaid(reference, transaction);
     return res.sendStatus(200);
   } catch (error) {
