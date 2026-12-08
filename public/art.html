@@ -31,7 +31,7 @@
         <span class="private-unlocked-label"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v17M3.5 12h17M5.9 5.9l12.2 12.2m0-12.2L5.9 18.1"/></svg> YOU'RE INSIDE</span>
         <h1 id="dynamic-title">Opening the private layer…</h1>
         <p class="private-byline" id="dynamic-byline"></p>
-        <p class="private-intro-note">The frame was the beginning. Here's a little more of what the artist wanted you to see.</p>
+        <p class="private-intro-note">The story, process and sound behind this piece.</p>
       </div>
       <div class="private-collector-mark" aria-label="A discovery made on Gesso"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5v38M5 24h38M10.6 10.6l26.8 26.8m0-26.8L10.6 37.4"/></svg><small>A GESSO<br>DISCOVERY</small></div>
     </section>
@@ -45,10 +45,10 @@
       <article class="private-content-card voice-card" id="voice-card" hidden>
         <div class="content-card-topline"><span class="content-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3m-4 0h8"/></svg></span><span class="section-kicker">A NOTE FROM THE ARTIST</span></div>
         <h2>Hear it in the artist's own words.</h2>
-        <p>A thought, a memory, or the thing that never quite fits on a gallery label.</p>
+        <p>The thoughts behind the work, in the artist's own voice.</p>
         <div class="voice-player">
           <button id="play" class="voice-play-button" type="button" aria-label="Play artist voice note"><span class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span></button>
-          <div class="voice-track"><div class="voice-waveform" id="waveform" aria-hidden="true"></div><div class="voice-track-meta"><span>ARTIST VOICE</span><span id="voice-duration">Press play</span></div></div>
+          <div class="voice-track"><div class="voice-waveform" id="waveform" aria-hidden="true"></div><div class="voice-track-meta"><span>ARTIST VOICE</span><span id="voice-current-time">0:00</span><span id="voice-duration">0:00</span></div></div>
         </div>
         <audio id="audio-element" preload="metadata"></audio>
       </article>
@@ -56,17 +56,17 @@
       <article class="private-content-card sketches-card" id="sketch-card" hidden>
         <div class="content-card-topline"><span class="content-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg></span><span class="section-kicker">BEHIND THE CANVAS</span></div>
         <h2>The work before the work.</h2>
-        <p>A few glimpses of the decisions, experiments and happy accidents along the way.</p>
+        <p>Sketches, experiments and moments from the making.</p>
         <div id="sketch-gallery" class="sketch-gallery" aria-label="Artist process images">
           <div id="no-sketch-msg" class="no-sketch-message" hidden></div>
         </div>
-        <div class="sketch-gallery-hint" id="sketch-gallery-hint" hidden><span>Swipe to see each moment</span><span id="sketch-gallery-count">01 / 01</span></div>
+        <div class="sketch-gallery-hint" id="sketch-gallery-hint" hidden><span id="sketch-gallery-instruction">Swipe to explore the process</span><span id="sketch-gallery-count">01 / 01</span></div>
       </article>
 
       <article class="private-content-card video-card" id="video-card" hidden>
         <div class="content-card-topline"><span class="content-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/></svg></span><span class="section-kicker">INSIDE THE STUDIO</span></div>
-        <h2>A little closer to the making.</h2>
-        <p>Watch the artwork take shape, one moment at a time.</p>
+        <h2>Inside the studio.</h2>
+        <p>See how this piece came together.</p>
         <div class="video-container" id="video-container"><video id="process-video" controls playsinline preload="metadata"></video></div>
       </article>
     </section>
@@ -86,7 +86,12 @@
     </div>
   </main>
 
-  <div id="lightbox" class="lightbox-overlay" role="dialog" aria-modal="true" aria-label="Expanded process image"><button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close expanded image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button><figure><img id="lightbox-img" src="" alt="Enlarged process image"><figcaption id="lightbox-caption"></figcaption></figure></div>
+  <div id="lightbox" class="lightbox-overlay" role="dialog" aria-modal="true" aria-label="Expanded process image">
+    <button id="lightbox-close" class="lightbox-close" type="button" aria-label="Close expanded image"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <button id="lightbox-prev" class="lightbox-nav-button lightbox-nav-previous" type="button" aria-label="Previous process image" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <figure class="lightbox-figure"><img id="lightbox-img" src="" alt="Enlarged process image"><div class="lightbox-caption-row"><figcaption id="lightbox-caption"></figcaption><span id="lightbox-counter" class="lightbox-counter"></span></div></figure>
+    <button id="lightbox-next" class="lightbox-nav-button lightbox-nav-next" type="button" aria-label="Next process image" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  </div>
 
   <div id="save-modal" class="modal-overlay" aria-labelledby="save-modal-title" aria-modal="true" role="dialog">
     <div class="save-modal-content gesso-save-modal">
@@ -132,11 +137,6 @@
       }
     });
 
-    const lightbox = document.getElementById('lightbox');
-    const closeLightbox = () => lightbox.classList.remove('open');
-    lightbox.addEventListener('click', event => { if (event.target === lightbox) closeLightbox(); });
-    document.getElementById('lightbox-close').addEventListener('click', closeLightbox);
-    document.addEventListener('keydown', event => { if (event.key === 'Escape') closeLightbox(); });
   </script>
 </body>
 </html>
