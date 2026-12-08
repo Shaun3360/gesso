@@ -996,3 +996,338 @@ body.gesso-lightbox-open { overflow: hidden; }
   .voice-play-button { width: 46px !important; height: 46px !important; flex-basis: 46px; }
   .store-brass-tag { width: 100px !important; height: 136px !important; }
 }
+
+/* PHASE 03 — Collector's world: artwork-first, personal, quietly shareable. */
+.gesso-collection-page {
+  background: var(--gesso-primer) !important;
+}
+.gesso-collection-page .collection-main {
+  width: min(1180px, calc(100% - 64px));
+  padding-top: 38px !important;
+  padding-bottom: 86px;
+}
+.collection-hero-v3 {
+  display: grid !important;
+  grid-template-columns: minmax(0,1.1fr) minmax(300px,.75fr) !important;
+  gap: clamp(30px,6vw,84px) !important;
+  align-items: center !important;
+  padding: 58px 0 44px !important;
+}
+.collection-hero-v3 .collection-welcome-copy > p {
+  max-width: 590px;
+  color: var(--gesso-muted) !important;
+  font-size: 15px !important;
+  line-height: 1.7 !important;
+}
+.collection-hero-v3 h1 {
+  max-width: 760px;
+  font-size: clamp(48px,6.3vw,78px) !important;
+  line-height: .99 !important;
+}
+.collection-hero-v3 h1 em { color: var(--gesso-ultramarine) !important; }
+.collection-hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 34px;
+  margin-top: 29px;
+}
+.collection-hero-stats > div { display: grid; gap: 4px; }
+.collection-hero-stats strong {
+  color: var(--gesso-ultramarine);
+  font: 700 30px/.95 var(--gesso-ui);
+  letter-spacing: -.06em;
+  font-variant-numeric: tabular-nums;
+}
+.collection-hero-stats span {
+  color: var(--gesso-muted);
+  font: 600 11px var(--gesso-ui);
+}
+.collection-hero-panel {
+  position: relative;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  padding: 25px 27px 23px;
+  border-radius: 28px;
+  background: var(--gesso-carbon);
+  color: #fff;
+  box-shadow: 0 22px 50px rgba(25,25,28,.12);
+}
+.collection-hero-panel::before,
+.collection-hero-panel::after {
+  content: '';
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  border: 1px solid rgba(217,240,74,.35);
+  border-radius: 36px;
+  transform: rotate(35deg);
+  pointer-events: none;
+}
+.collection-hero-panel::before { right: -78px; top: -82px; }
+.collection-hero-panel::after { right: 14px; top: -38px; border-color: rgba(41,46,255,.75); }
+.collection-hero-panel-top,
+.collection-hero-panel-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(255,255,255,.72);
+  font: 700 9px var(--gesso-ui);
+  letter-spacing: .15em;
+}
+.collection-panel-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--gesso-signal);
+  box-shadow: 0 0 0 6px rgba(217,240,74,.13);
+}
+.collection-hero-mark {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  border: 1px solid rgba(217,240,74,.55);
+  border-radius: 25px;
+  background: rgba(41,46,255,.24);
+  transform: rotate(-7deg);
+}
+.collection-hero-mark svg { width: 55px; height: 55px; fill: none; stroke: var(--gesso-signal); stroke-width: 3; stroke-linecap: square; }
+.collection-hero-mark svg .inner { stroke-width: 2; }
+.collection-hero-panel > p {
+  position: relative;
+  z-index: 1;
+  margin: 4px 0 0;
+  color: #fff;
+  font: 400 clamp(26px,3vw,36px)/1.02 var(--gesso-display);
+  letter-spacing: -.035em;
+}
+.collection-hero-panel > p em { color: var(--gesso-signal); font-weight: 400; }
+
+.collection-milestones {
+  margin: 10px 0 42px;
+  padding: 22px 25px 20px;
+  border: 1px solid var(--gesso-line);
+  border-radius: 22px;
+  background: rgba(255,255,255,.56);
+}
+.milestone-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 19px;
+}
+.milestone-heading h2 {
+  margin-top: 5px;
+  color: var(--gesso-carbon);
+  font: 400 27px/1.05 var(--gesso-display);
+}
+.milestone-heading > p { color: var(--gesso-muted); font-size: 11px; text-align: right; }
+.milestone-track { display: flex; align-items: center; gap: 12px; }
+.milestone-step { display: flex; align-items: center; gap: 10px; min-width: 0; opacity: .58; }
+.milestone-step.is-earned { opacity: 1; }
+.milestone-mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border: 1px solid var(--gesso-line-strong);
+  border-radius: 12px;
+  background: #fff;
+  color: var(--gesso-muted);
+}
+.milestone-step.is-earned .milestone-mark { border-color: var(--gesso-signal); background: var(--gesso-signal); color: var(--gesso-carbon); }
+.milestone-mark svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.milestone-step > div { display: grid; gap: 2px; }
+.milestone-step strong { color: var(--gesso-carbon); font: 700 11px var(--gesso-ui); white-space: nowrap; }
+.milestone-step small { color: var(--gesso-muted); font-size: 9px; white-space: nowrap; }
+.milestone-connector { height: 1px; flex: 1 1 20px; min-width: 10px; background: var(--gesso-line-strong); }
+.milestone-progress { height: 4px; margin-top: 17px; overflow: hidden; border-radius: 99px; background: rgba(25,25,28,.09); }
+.milestone-progress > span { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--gesso-ultramarine); transition: width .35s ease; }
+
+.gesso-collection-page .art-trail-card {
+  margin: 34px 0 52px;
+  border-radius: 28px;
+  background: var(--gesso-ultramarine);
+}
+.gesso-collection-page .art-trail-card .button-dark { background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; border-color: var(--gesso-signal) !important; }
+.gesso-collection-page .art-trail-private-note { max-width: 360px !important; font-size: 10px !important; line-height: 1.5 !important; }
+.trail-share-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 14px;
+  color: rgba(255,255,255,.88);
+  font: 600 11px/1.4 var(--gesso-ui);
+  cursor: pointer;
+}
+.trail-share-choice input { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; accent-color: var(--gesso-signal); }
+.trail-share-choice:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+
+.gesso-collection-page .collection-library { padding-top: 12px; }
+.gesso-collection-page .library-heading { align-items: end; gap: 24px; margin-bottom: 26px; }
+.gesso-collection-page .library-heading h2 { margin-top: 7px; color: var(--gesso-carbon); font-size: 42px; }
+.collection-sync-status {
+  max-width: 450px;
+  margin-top: 8px;
+  color: var(--gesso-muted);
+  font: 500 11px/1.45 var(--gesso-body);
+}
+.collection-sync-status[data-state="success"] { color: #3D6A39; }
+.collection-sync-status[data-state="pending"] { color: var(--gesso-ultramarine); }
+.collection-sync-status[data-state="warning"] { color: #805F16; }
+.gesso-collection-page .collection-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 21px; }
+.gesso-collection-page .collection-card {
+  overflow: hidden;
+  border: 1px solid var(--gesso-line);
+  border-radius: 22px;
+  background: var(--gesso-surface);
+  box-shadow: 0 10px 28px rgba(25,25,28,.045);
+}
+.gesso-collection-page .collection-card:hover { box-shadow: 0 17px 38px rgba(25,25,28,.095); }
+.collection-card-art-stage { position: relative; }
+.gesso-collection-page .collection-card-art {
+  display: grid;
+  place-items: center;
+  height: 265px;
+  padding: 14px;
+  background: #E9E9E4;
+}
+.gesso-collection-page .collection-card-art img { width: 100%; height: 100%; object-fit: contain; }
+.gesso-collection-page .collection-card-ribbon {
+  left: 12px;
+  bottom: 12px;
+  padding: 7px 9px;
+  border: 1px solid rgba(25,25,28,.08);
+  border-radius: 4px;
+  background: var(--gesso-signal);
+  color: var(--gesso-carbon) !important;
+  font: 700 8px var(--gesso-ui);
+  letter-spacing: .11em;
+}
+.gesso-collection-page .favourite-button {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  width: 39px;
+  height: 39px;
+  border: 1px solid rgba(25,25,28,.1);
+  background: rgba(255,255,255,.94);
+  color: var(--gesso-carbon);
+  backdrop-filter: blur(8px);
+}
+.gesso-collection-page .favourite-button.is-favourite { border-color: var(--gesso-ultramarine); background: var(--gesso-ultramarine); color: #fff; }
+.gesso-collection-page .favourite-button.is-favourite svg { fill: var(--gesso-signal); stroke: var(--gesso-signal); }
+.gesso-collection-page .collection-card-body { padding: 18px 19px 19px; }
+.gesso-collection-page .collection-card-top { color: var(--gesso-muted); }
+.gesso-collection-page .collection-card-medium { font: 600 10px var(--gesso-ui); }
+.gesso-collection-page .collection-card-mark { color: var(--gesso-ultramarine) !important; font: 700 9px var(--gesso-ui) !important; letter-spacing: .13em; }
+.gesso-collection-page .collection-card h3 { margin-top: 10px; color: var(--gesso-carbon); font: 400 27px/1.05 var(--gesso-display); }
+.gesso-collection-page .collection-card-artist { margin-top: 5px; color: var(--gesso-muted); font-size: 12px; }
+.gesso-collection-page .collection-card-date { margin-top: 8px; color: #85858A; font-size: 10px; }
+.collection-card-place { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px 9px; border-radius: 999px; background: rgba(41,46,255,.07); color: var(--gesso-ultramarine) !important; font: 600 10px var(--gesso-ui) !important; }
+.collection-card-trail-memory { margin-top: 8px; color: var(--gesso-muted); font: italic 15px/1.35 var(--gesso-display); }
+.gesso-collection-page .collection-card-actions { margin-top: 15px; padding-top: 13px; border-top: 1px solid var(--gesso-line); }
+.gesso-collection-page .collection-open-link { display: inline-flex; align-items: center; gap: 9px; color: var(--gesso-carbon) !important; font: 700 11px var(--gesso-ui); }
+.collection-open-arrow { color: var(--gesso-ultramarine); font-size: 15px; }
+.collection-memory-area,
+.collection-note-area { margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--gesso-line); }
+.collection-memory-toggle,
+.collection-note-toggle { color: var(--gesso-ultramarine) !important; font: 700 11px var(--gesso-ui) !important; }
+.collection-memory-editor,
+.collection-note-editor { display: grid; gap: 9px; margin-top: 11px; }
+.collection-memory-editor[hidden],
+.collection-note-editor[hidden] { display: none; }
+.collection-editor-label { display: grid; gap: 5px; color: var(--gesso-muted); font: 600 10px var(--gesso-ui); }
+.collection-memory-input,
+.collection-memory-textarea,
+.collection-note-input { width: 100%; border: 1px solid var(--gesso-line-strong); border-radius: 12px; background: #fff; color: var(--gesso-carbon); font: 500 12px/1.5 var(--gesso-body); }
+.collection-memory-input { min-height: 42px; padding: 9px 11px; }
+.collection-memory-textarea,
+.collection-note-input { min-height: 66px; padding: 10px 11px; resize: vertical; }
+.collection-memory-save,
+.collection-note-save { justify-self: start; padding: 10px 15px; border: 0; border-radius: 999px; background: var(--gesso-carbon); color: #fff; font: 700 10px var(--gesso-ui); cursor: pointer; }
+.collection-memory-save:hover,
+.collection-note-save:hover { background: var(--gesso-ultramarine); }
+.collection-memory-hint,
+.collection-note-hint { color: var(--gesso-muted); font-size: 10px; line-height: 1.4; }
+.gesso-collection-page .collection-tab { color: var(--gesso-muted); font: 600 11px var(--gesso-ui); }
+.gesso-collection-page .collection-tab.active { background: var(--gesso-carbon) !important; color: #fff !important; }
+.gesso-collection-page .collection-search { min-height: 42px; background: #fff; border-color: var(--gesso-line); }
+.gesso-collection-page .collection-search input { font-size: 12px; }
+.gesso-collection-page .collection-empty { background: rgba(255,255,255,.66); border-color: var(--gesso-line-strong); }
+.gesso-collection-page .empty-orbit { background: var(--gesso-ultramarine); border-radius: 22px; }
+.gesso-collection-page .empty-orbit img { filter: none; }
+.gesso-collection-page .collection-empty h2 em { color: var(--gesso-ultramarine) !important; }
+.gesso-collection-page .collection-empty p { color: var(--gesso-muted); font-size: 13px; }
+.gesso-collection-page .save-collection-card { margin-top: 58px; padding: 30px; }
+.gesso-collection-page .save-collection-copy h2 { color: #fff !important; font-size: 30px; }
+.gesso-collection-page .save-collection-copy p { color: rgba(255,255,255,.8) !important; font-size: 12px; line-height: 1.5; }
+.gesso-collection-page .save-icon { background: rgba(217,240,74,.14) !important; color: var(--gesso-signal) !important; border: 1px solid rgba(217,240,74,.32); }
+.gesso-collection-page .save-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.gesso-collection-page .save-collection-form input { min-height: 47px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.96); font-size: 12px; }
+.gesso-collection-page .save-collection-form .button { min-height: 47px; background: var(--gesso-signal) !important; border-color: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; }
+.gesso-collection-page .save-feedback { color: rgba(255,255,255,.72) !important; font-size: 10px; line-height: 1.4; }
+.gesso-collection-page .collection-footer { margin-top: 0; }
+
+@media (max-width: 900px) {
+  .gesso-collection-page .collection-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 720px) {
+  .gesso-collection-page .collection-main { width: min(100% - 36px,580px); padding-top: 22px !important; }
+  .collection-hero-v3 { grid-template-columns: 1fr !important; gap: 24px !important; padding: 35px 0 30px !important; }
+  .collection-hero-v3 h1 { font-size: clamp(43px,11vw,58px) !important; }
+  .collection-hero-v3 .collection-welcome-copy > p { margin-top: 15px; font-size: 13px !important; }
+  .collection-hero-panel { min-height: 215px; padding: 20px; border-radius: 22px; }
+  .collection-hero-mark { width: 64px; height: 64px; border-radius: 19px; }
+  .collection-hero-mark svg { width: 43px; height: 43px; }
+  .collection-hero-panel > p { font-size: 26px; }
+  .collection-milestones { margin: 8px 0 30px; padding: 18px 15px; }
+  .milestone-heading { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .milestone-heading h2 { font-size: 24px; }
+  .milestone-heading > p { text-align: left; }
+  .milestone-track { gap: 7px; }
+  .milestone-step { align-items: flex-start; flex-direction: column; gap: 7px; }
+  .milestone-step strong { font-size: 10px; }
+  .milestone-step small { font-size: 8px; }
+  .milestone-connector { align-self: center; margin-top: -20px; }
+  .gesso-collection-page .art-trail-card { grid-template-columns: 1fr; gap: 23px; margin: 24px 0 38px; padding: 23px; border-radius: 23px; }
+  .gesso-collection-page .art-trail-copy h2 { font-size: clamp(34px,9vw,44px); }
+  .gesso-collection-page .art-trail-copy > p { font-size: 12px; }
+  .gesso-collection-page .art-trail-artwork-grid { min-height: 250px; grid-template-rows: repeat(2,minmax(105px,1fr)); transform: none; }
+  .gesso-collection-page .art-trail-preview-tile,
+  .gesso-collection-page .art-trail-preview-tile img { min-height: 110px; }
+  .gesso-collection-page .art-trail-preview-1 img { min-height: 230px; }
+  .gesso-collection-page .library-heading { align-items: stretch; flex-direction: column; gap: 16px; }
+  .gesso-collection-page .library-heading h2 { font-size: 36px; }
+  .collection-controls { align-items: stretch; flex-direction: column; }
+  .collection-tabs { width: fit-content; }
+  .collection-search { width: 100%; }
+  .gesso-collection-page .collection-grid { grid-template-columns: 1fr; gap: 16px; }
+  .gesso-collection-page .collection-card-art { height: min(76vw,360px); }
+  .gesso-collection-page .collection-card-body { padding: 16px; }
+  .gesso-collection-page .save-collection-card { flex-direction: column; align-items: stretch; gap: 22px; margin-top: 42px; padding: 22px; }
+  .gesso-collection-page .save-collection-copy { align-items: flex-start; }
+  .gesso-collection-page .save-collection-copy h2 { font-size: 25px; }
+  .gesso-collection-page .save-collection-form { width: 100%; }
+}
+@media (max-width: 390px) {
+  .gesso-collection-page .collection-main { width: calc(100% - 28px); }
+  .collection-hero-stats { gap: 24px; }
+  .milestone-track { gap: 5px; }
+  .milestone-step { gap: 5px; }
+  .milestone-step strong { font-size: 9px; }
+  .milestone-step small { font-size: 7px; }
+  .milestone-mark { width: 29px; height: 29px; flex-basis: 29px; }
+  .gesso-collection-page .art-trail-card { padding: 19px; }
+  .gesso-collection-page .collection-card-art { height: 78vw; }
+}

@@ -216,6 +216,7 @@ const artistLoginLimiter = makeRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, m
 const adminLoginLimiter = makeRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, message: 'Too many attempts. Please try again in a little while.' });
 const checkoutLimiter = makeRateLimiter({ windowMs: 10 * 60 * 1000, max: 12, message: 'Too many checkout attempts. Please try again in a little while.' });
 const collectionSaveLimiter = makeRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, message: 'Too many collection-save attempts. Please try again in a little while.' });
+const collectorPreferencesLimiter = makeRateLimiter({ windowMs: 60 * 1000, max: 30, message: 'Too many collection updates. Please try again in a moment.' });
 
 function storagePathFromValue(value) {
   if (!value || typeof value !== 'string') return null;
@@ -1038,6 +1039,88 @@ app.get('/api/paystack/callback', async (req, res) => {
   }
 });
 
+// Sync preferences for a collector who has already recovered their private collection.
+// The active server-side session determines which artwork IDs may be updated.
+app.post('/api/collector/preferences', collectorPreferencesLimiter, async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const sessionToken = req.cookies?.gesso_collector_session;
+  if (!sessionToken) return res.status(401).json({ error: 'Open your private collection link to enable cloud syncing.' });
+
+  try {
+    const sessionResult = await query(
+      `SELECT c.email, c.unlocked_ids
+       FROM collector_sessions s
+       JOIN collectors c ON c.email = s.email
+       WHERE s.token_hash = $1 AND s.expires_at > NOW()
+       LIMIT 1`,
+      [sha256(sessionToken)]
+    );
+    if (!sessionResult.rows.length) return res.status(401).json({ error: 'Your collection session has expired. Request a fresh private link.' });
+
+    const email = sessionResult.rows[0].email;
+    const existingIds = (sessionResult.rows[0].unlocked_ids || []).map(String);
+    const requestedIds = Array.isArray(req.body.unlockedIds) ? [...new Set(req.body.unlockedIds.map(String))].slice(0, 100) : [];
+    const newlyVerifiedIds = [];
+    for (const id of requestedIds) {
+      if (/^[a-zA-Z0-9_-]{1,80}$/.test(id) && !existingIds.includes(id) && await hasCollectorAccess(req, id)) newlyVerifiedIds.push(id);
+    }
+    const verifiedIds = [...new Set([...existingIds, ...newlyVerifiedIds])];
+    const verifiedSet = new Set(verifiedIds);
+    const validId = id => /^[a-zA-Z0-9_-]{1,80}$/.test(String(id)) && verifiedSet.has(String(id));
+
+    const rawFavouriteIds = Array.isArray(req.body.favouriteIds) ? req.body.favouriteIds : [];
+    const favouriteIds = [...new Set(rawFavouriteIds.map(String).filter(validId))].slice(0, 100);
+
+    const rawNotes = req.body.notes && typeof req.body.notes === 'object' && !Array.isArray(req.body.notes) ? req.body.notes : {};
+    const notes = Object.fromEntries(Object.entries(rawNotes).slice(0, 100).flatMap(([id, value]) => {
+      if (!validId(id) || typeof value !== 'string') return [];
+      const note = value.trim().slice(0, 500);
+      return note ? [[String(id), note]] : [];
+    }));
+
+    const rawTrailMemories = req.body.trailMemories && typeof req.body.trailMemories === 'object' && !Array.isArray(req.body.trailMemories) ? req.body.trailMemories : {};
+    const trailMemories = Object.fromEntries(Object.entries(rawTrailMemories).slice(0, 100).flatMap(([id, value]) => {
+      if (!validId(id) || !value || typeof value !== 'object' || Array.isArray(value)) return [];
+      const place = typeof value.place === 'string' ? value.place.trim().slice(0, 120) : '';
+      const memory = typeof value.memory === 'string' ? value.memory.trim().slice(0, 280) : '';
+      return (place || memory) ? [[String(id), { place, memory }]] : [];
+    }));
+
+    const existingResult = await query(
+      'SELECT favourite_ids, notes, trail_memories FROM collectors WHERE email = $1 LIMIT 1',
+      [email]
+    );
+    const existing = existingResult.rows[0] || {};
+    const existingFavourites = (existing.favourite_ids || []).map(String);
+    const mergedFavourites = [
+      ...existingFavourites.filter(id => !verifiedSet.has(id)),
+      ...favouriteIds
+    ];
+    const mergedNotes = { ...(existing.notes || {}) };
+    const mergedTrailMemories = { ...(existing.trail_memories || {}) };
+
+    for (const id of verifiedSet) {
+      if (Object.prototype.hasOwnProperty.call(notes, id)) mergedNotes[id] = notes[id];
+      else delete mergedNotes[id];
+      if (Object.prototype.hasOwnProperty.call(trailMemories, id)) mergedTrailMemories[id] = trailMemories[id];
+      else delete mergedTrailMemories[id];
+    }
+
+    await query(
+      `UPDATE collectors
+       SET unlocked_ids = $2, favourite_ids = $3, notes = $4, trail_memories = $5
+       WHERE email = $1`,
+      [email, verifiedIds, [...new Set(mergedFavourites)], JSON.stringify(mergedNotes), JSON.stringify(mergedTrailMemories)]
+    );
+
+    res.set('Cache-Control', 'no-store');
+    res.json({ success: true, message: 'Your collection is synced.' });
+  } catch (error) {
+    console.error('Could not sync collector preferences:', error.message);
+    res.status(500).json({ error: 'Your collection changes could not be synced just now.' });
+  }
+});
+
 // Save the current collector's verified discoveries and send a time-limited collection link.
 app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -1168,6 +1251,40 @@ app.get('/api/recover-collection', async (req, res) => {
   } catch (error) {
     console.error('Could not recover collection:', error.message);
     res.status(500).json({ error: 'Your collection could not be recovered just now.' });
+  }
+});
+
+// Restore an already-authenticated collector session on later visits so preference
+// edits continue syncing without asking the collector to open another email link.
+app.get('/api/collector/session', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const sessionToken = req.cookies?.gesso_collector_session;
+  if (!sessionToken) return res.status(401).json({ error: 'No active collector session.' });
+
+  try {
+    const result = await query(
+      `SELECT c.email, c.unlocked_ids, c.favourite_ids, c.notes, c.trail_memories
+       FROM collector_sessions s
+       JOIN collectors c ON c.email = s.email
+       WHERE s.token_hash = $1 AND s.expires_at > NOW()
+       LIMIT 1`,
+      [sha256(sessionToken)]
+    );
+    if (!result.rows.length) return res.status(401).json({ error: 'Your collection session has expired.' });
+
+    const collector = result.rows[0];
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      success: true,
+      email: collector.email,
+      unlockedIds: collector.unlocked_ids || [],
+      favouriteIds: collector.favourite_ids || [],
+      notes: collector.notes || {},
+      trailMemories: collector.trail_memories || {}
+    });
+  } catch (error) {
+    console.error('Could not restore collector session:', error.message);
+    res.status(500).json({ error: 'Your collection could not be restored just now.' });
   }
 });
 
