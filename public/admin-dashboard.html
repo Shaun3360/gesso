@@ -34,6 +34,21 @@
       <article class="admin-stat"><span>Payment processing fees</span><strong id="total-fees">R0.00</strong><small>Reported by Paystack</small></article>
       <article class="admin-stat"><span>Gesso share</span><strong id="platform-cut">R0.00</strong><small>15% before payment fees</small></article>
       <article class="admin-stat"><span>Artist share</span><strong id="artist-share">R0.00</strong><small>85% before payment fees</small></article>
+      <article class="admin-stat"><span>Pending payments</span><strong id="pending-payments">0</strong><small>Awaiting verification</small></article>
+      <article class="admin-stat"><span>Failed payments</span><strong id="failed-payments">0</strong><small>Failed or incomplete attempts</small></article>
+    </section>
+
+    <section class="admin-transactions-section">
+      <div class="admin-table-heading">
+        <div><span class="section-kicker">THE MONEY MOVING THROUGH GESSO</span><h2>Recent payment activity</h2></div>
+        <span id="transaction-count-label" class="admin-table-count">Latest 25</span>
+      </div>
+      <div class="admin-table-wrap">
+        <table class="admin-table admin-transactions-table">
+          <thead><tr><th>Date</th><th>Artwork / artist</th><th>Reference</th><th>Status</th><th>Amount</th><th>Processor fee</th></tr></thead>
+          <tbody id="transaction-table-body"><tr><td colspan="6">Loading payments…</td></tr></tbody>
+        </table>
+      </div>
     </section>
 
     <section class="admin-artists-section">
@@ -50,40 +65,76 @@
 
   <script>
     const currency = value => new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' }).format(Number(value) || 0);
+    const localDate = value => {
+      if (!value) return '—';
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return '—';
+      return new Intl.DateTimeFormat('en-ZA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Johannesburg' }).format(date);
+    };
+    const appendCell = (row, value, className = '') => {
+      const cell = document.createElement('td');
+      cell.textContent = String(value ?? '—');
+      if (className) cell.className = className;
+      row.appendChild(cell);
+      return cell;
+    };
+    function renderTransactions(transactions) {
+      const tbody = document.getElementById('transaction-table-body');
+      tbody.replaceChildren();
+      const items = Array.isArray(transactions) ? transactions : [];
+      document.getElementById('transaction-count-label').textContent = `${items.length} latest`;
+      if (!items.length) {
+        const row = document.createElement('tr');
+        const cell = appendCell(row, 'No payment activity yet.');
+        cell.colSpan = 6;
+        tbody.appendChild(row);
+        return;
+      }
+      items.forEach(payment => {
+        const row = document.createElement('tr');
+        appendCell(row, localDate(payment.paidAt || payment.createdAt));
+        const artworkCell = appendCell(row, `${payment.workTitle || 'Artwork'} · ${payment.artistName || 'Independent artist'}`, 'admin-transaction-artwork');
+        artworkCell.title = `${payment.workTitle || 'Artwork'} — ${payment.artistName || 'Independent artist'}`;
+        appendCell(row, payment.reference || '—', 'admin-reference-cell');
+        const statusCell = appendCell(row, payment.status || 'unknown');
+        const status = String(payment.status || 'unknown').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        statusCell.classList.add('admin-payment-status', `is-${status}`);
+        appendCell(row, currency(payment.amountZar));
+        appendCell(row, payment.processorFeeZar === null || payment.processorFeeZar === undefined ? '—' : currency(payment.processorFeeZar));
+        tbody.appendChild(row);
+      });
+    }
     async function loadAdminData() {
       const feedback = document.getElementById('admin-feedback');
       try {
-        const response = await fetch('/api/admin-data', { headers: { Accept: 'application/json' } });
+        const response = await fetch('/api/admin-data', { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (response.status === 401) { window.location.href = '/admin-login.html'; return; }
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Platform data could not be loaded.');
-        document.getElementById('total-artists').textContent = data.stats.totalArtists.toLocaleString();
-        document.getElementById('total-works').textContent = data.stats.totalWorks.toLocaleString();
-        document.getElementById('total-unlocks').textContent = data.stats.totalUnlocks.toLocaleString();
+        document.getElementById('total-artists').textContent = Number(data.stats.totalArtists || 0).toLocaleString();
+        document.getElementById('total-works').textContent = Number(data.stats.totalWorks || 0).toLocaleString();
+        document.getElementById('total-unlocks').textContent = Number(data.stats.totalUnlocks || 0).toLocaleString();
         document.getElementById('total-volume').textContent = currency(data.stats.paidVolumeZar);
         document.getElementById('total-fees').textContent = currency(data.stats.processorFeesZar);
         document.getElementById('platform-cut').textContent = currency(data.stats.platformShareBeforeFeesZar);
         document.getElementById('artist-share').textContent = currency(data.stats.artistShareBeforeFeesZar);
-        document.getElementById('artist-count-label').textContent = `${data.artists.length} registered`;
+        document.getElementById('pending-payments').textContent = Number(data.stats.pendingTransactions || 0).toLocaleString();
+        document.getElementById('failed-payments').textContent = Number(data.stats.failedTransactions || 0).toLocaleString();
+        document.getElementById('artist-count-label').textContent = `${(data.artists || []).length} registered`;
+        renderTransactions(data.transactions);
 
         const tbody = document.getElementById('artist-table-body');
         tbody.replaceChildren();
-        if (!data.artists.length) {
+        if (!(data.artists || []).length) {
           const row = document.createElement('tr');
-          const cell = document.createElement('td');
+          const cell = appendCell(row, 'No artists have joined yet.');
           cell.colSpan = 3;
-          cell.textContent = 'No artists have joined yet.';
-          row.appendChild(cell);
           tbody.appendChild(row);
           return;
         }
         data.artists.forEach(artist => {
           const row = document.createElement('tr');
-          [artist.name || 'Independent artist', artist.email, artist.id].forEach(value => {
-            const cell = document.createElement('td');
-            cell.textContent = String(value || '—');
-            row.appendChild(cell);
-          });
+          [artist.name || 'Independent artist', artist.email, artist.id].forEach(value => appendCell(row, value));
           tbody.appendChild(row);
         });
       } catch (error) {

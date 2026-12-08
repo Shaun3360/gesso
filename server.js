@@ -110,6 +110,45 @@ async function initDB() {
       trail_memories JSONB NOT NULL DEFAULT '{}'::jsonb
     );
     ALTER TABLE works ADD COLUMN IF NOT EXISTS sketch_captions JSONB NOT NULL DEFAULT '[]'::jsonb;
+    DO $$
+    DECLARE
+      existing_type TEXT;
+      existing_default TEXT;
+      existing_nullable TEXT;
+    BEGIN
+      SELECT udt_name, column_default, is_nullable
+      INTO existing_type, existing_default, existing_nullable
+      FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND table_name = 'works'
+        AND column_name = 'sketch_captions';
+
+      IF existing_type IS NOT NULL AND existing_type <> 'jsonb' THEN
+        ALTER TABLE works ALTER COLUMN sketch_captions DROP DEFAULT;
+        IF LEFT(existing_type, 1) = '_' THEN
+          ALTER TABLE works ALTER COLUMN sketch_captions TYPE JSONB
+          USING to_jsonb(sketch_captions);
+        ELSIF existing_type = 'json' THEN
+          ALTER TABLE works ALTER COLUMN sketch_captions TYPE JSONB
+          USING sketch_captions::jsonb;
+        ELSE
+          ALTER TABLE works ALTER COLUMN sketch_captions TYPE JSONB
+          USING CASE
+            WHEN sketch_captions IS NULL OR btrim(sketch_captions::text) = '' THEN '[]'::jsonb
+            ELSE jsonb_build_array(sketch_captions::text)
+          END;
+        END IF;
+        existing_default := NULL;
+      END IF;
+
+      IF existing_nullable = 'YES' THEN
+        UPDATE works SET sketch_captions = '[]'::jsonb WHERE sketch_captions IS NULL;
+        ALTER TABLE works ALTER COLUMN sketch_captions SET NOT NULL;
+      END IF;
+      IF existing_default IS NULL OR POSITION('[]' IN existing_default) = 0 THEN
+        ALTER TABLE works ALTER COLUMN sketch_captions SET DEFAULT '[]'::jsonb;
+      END IF;
+    END $$;
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS favourite_ids TEXT[] NOT NULL DEFAULT '{}';
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS notes JSONB NOT NULL DEFAULT '{}'::jsonb;
     ALTER TABLE collectors ADD COLUMN IF NOT EXISTS trail_memories JSONB NOT NULL DEFAULT '{}'::jsonb;
@@ -285,13 +324,31 @@ async function toPublicWork(work) {
   };
 }
 
+function normalizeSketchCaptions(value) {
+  let parsed = value;
+  if (typeof parsed === 'string') {
+    try { parsed = JSON.parse(parsed); }
+    catch (_) { parsed = parsed.trim() ? [parsed.trim()] : []; }
+  }
+  if (!Array.isArray(parsed)) return [];
+  if (parsed.length === 1 && typeof parsed[0] === 'string') {
+    try {
+      const nested = JSON.parse(parsed[0]);
+      if (Array.isArray(nested)) parsed = nested;
+    } catch (_) {}
+  }
+  return parsed.slice(0, 3).map(value => String(value || '').trim().slice(0, 280));
+}
+
 async function toPrivateWork(work) {
+  const sketchCaptions = normalizeSketchCaptions(work.sketch_captions);
+  const sketchUrls = Array.isArray(work.sketch_urls) ? work.sketch_urls : [];
   const [coverImageUrl, audioUrl, sketchMedia, moodAudioUrl, videoUrl] = await Promise.all([
     signedMediaUrl(work.cover_image_url),
     signedMediaUrl(work.audio_url),
-    Promise.all((work.sketch_urls || []).map(async (url, index) => ({
+    Promise.all(sketchUrls.map(async (url, index) => ({
       url: await signedMediaUrl(url),
-      caption: String((work.sketch_captions || [])[index] || '').slice(0, 280)
+      caption: sketchCaptions[index] || ''
     }))),
     signedMediaUrl(work.mood_audio_url),
     signedMediaUrl(work.video_url)
@@ -772,8 +829,8 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
 
     let coverPath = work.cover_image_url;
     let audioPath = work.audio_url;
-    let sketchPaths = work.sketch_urls || [];
-    let sketchCaptions = Array.isArray(work.sketch_captions) ? work.sketch_captions.map(value => String(value || '').slice(0, 280)) : [];
+    let sketchPaths = Array.isArray(work.sketch_urls) ? work.sketch_urls : [];
+    let sketchCaptions = normalizeSketchCaptions(work.sketch_captions);
     let moodPath = work.mood_audio_url;
     let videoPath = work.video_url;
 
@@ -788,7 +845,7 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
       const uploaded = req.files?.sketches || [];
       const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
       let uploadedIndex = 0;
-      const existingPaths = new Set((work.sketch_urls || []).map(value => storagePathFromValue(value) || value));
+      const existingPaths = new Set(sketchPaths.map(value => storagePathFromValue(value) || value).filter(Boolean));
       sketchPaths = [];
       sketchCaptions = [];
       for (let slotIndex = 0; slotIndex < plan.length; slotIndex += 1) {
@@ -819,13 +876,14 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
         sketchCaptions.push(captionSlots[index]);
       }
     }
-    if (sketchPaths.length > 3) { sketchPaths = sketchPaths.slice(0, 3); sketchCaptions = sketchCaptions.slice(0, 3); }
+    sketchPaths = sketchPaths.slice(0, 3);
+    sketchCaptions = sketchPaths.map((_, index) => String(sketchCaptions[index] || '').trim().slice(0, 280));
     if (req.files?.moodAudio?.[0]) moodPath = await uploadToSupabase(req.files.moodAudio[0]);
     if (req.files?.video?.[0]) videoPath = await uploadToSupabase(req.files.video[0]);
 
     const updated = await query(
       `UPDATE works SET title = $1, medium = $2, price = $3, cover_image_url = $4,
-       audio_url = $5, sketch_urls = $6, sketch_captions = $7, mood_audio_url = $8, video_url = $9
+       audio_url = $5, sketch_urls = $6, sketch_captions = $7::jsonb, mood_audio_url = $8, video_url = $9
        WHERE id = $10 AND artist_id = $11 RETURNING *`,
       [
         String(req.body.title || work.title).trim(),
@@ -836,8 +894,19 @@ app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) =
     );
     res.json({ success: true, work: await toPrivateWork(updated.rows[0]) });
   } catch (error) {
-    console.error('Artwork update failed:', error.message);
-    res.status(500).json({ error: 'Artwork could not be updated.' });
+    console.error('Artwork update failed:', {
+      message: error.message,
+      code: error.code || null,
+      detail: error.detail || null,
+      hint: error.hint || null,
+      schema: error.schema || null,
+      table: error.table || null,
+      column: error.column || null,
+      constraint: error.constraint || null,
+      statusCode: error.statusCode || null,
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
+    });
+    res.status(500).json({ error: 'Artwork could not be updated. Your existing artwork has not been intentionally removed.' });
   }
 });
 
@@ -1300,17 +1369,38 @@ app.post('/api/order-tags', requireApiAuth, (req, res) => {
 
 app.get('/api/admin-data', requireAdminApi, async (req, res) => {
   try {
-    const [worksResult, artistsResult, paymentsResult] = await Promise.all([
+    const [worksResult, artistsResult, paymentsResult, transactionsResult] = await Promise.all([
       query('SELECT * FROM works ORDER BY id DESC'),
       query('SELECT id, name, email FROM artists ORDER BY name'),
-      query(`SELECT COALESCE(SUM(amount_zar_cents), 0)::BIGINT AS paid_volume_zar_cents,
-                    COALESCE(SUM(processor_fee_zar_cents) FILTER (WHERE status = 'paid'), 0)::BIGINT AS processor_fee_zar_cents,
-                    COUNT(*) FILTER (WHERE status = 'paid')::INTEGER AS paid_transactions
-             FROM gesso_payments`)
+      query(`SELECT
+               COALESCE(SUM(amount_zar_cents) FILTER (WHERE status = 'paid'), 0)::BIGINT AS paid_volume_zar_cents,
+               COALESCE(SUM(processor_fee_zar_cents) FILTER (WHERE status = 'paid'), 0)::BIGINT AS processor_fee_zar_cents,
+               COUNT(*) FILTER (WHERE status = 'paid')::INTEGER AS paid_transactions,
+               COUNT(*) FILTER (WHERE status = 'pending')::INTEGER AS pending_transactions,
+               COUNT(*) FILTER (WHERE status IN ('failed', 'initialization_failed'))::INTEGER AS failed_transactions
+             FROM gesso_payments`),
+      query(`SELECT
+               p.reference,
+               p.work_id,
+               p.artist_id,
+               p.amount_zar_cents,
+               p.processor_fee_zar_cents,
+               p.status,
+               p.created_at,
+               p.paid_at,
+               COALESCE(a.name, 'Independent artist') AS artist_name,
+               COALESCE(w.title, 'Artwork no longer available') AS work_title
+             FROM gesso_payments p
+             LEFT JOIN artists a ON a.id = p.artist_id
+             LEFT JOIN works w ON w.id = p.work_id
+             ORDER BY COALESCE(p.paid_at, p.created_at) DESC
+             LIMIT 25`)
     ]);
-    const totalUnlocks = Number(paymentsResult.rows[0]?.paid_transactions || 0);
-    const paidVolumeZar = Number(paymentsResult.rows[0]?.paid_volume_zar_cents || 0) / 100;
-    const processorFeesZar = Number(paymentsResult.rows[0]?.processor_fee_zar_cents || 0) / 100;
+    const paymentStats = paymentsResult.rows[0] || {};
+    const totalUnlocks = Number(paymentStats.paid_transactions || 0);
+    const paidVolumeZar = Number(paymentStats.paid_volume_zar_cents || 0) / 100;
+    const processorFeesZar = Number(paymentStats.processor_fee_zar_cents || 0) / 100;
+    res.set('Cache-Control', 'no-store');
     res.json({
       stats: {
         totalArtists: artistsResult.rows.length,
@@ -1318,16 +1408,30 @@ app.get('/api/admin-data', requireAdminApi, async (req, res) => {
         totalUnlocks,
         paidVolumeZar,
         processorFeesZar,
-        paidTransactions: Number(paymentsResult.rows[0]?.paid_transactions || 0),
+        paidTransactions: totalUnlocks,
+        pendingTransactions: Number(paymentStats.pending_transactions || 0),
+        failedTransactions: Number(paymentStats.failed_transactions || 0),
         platformShareBeforeFeesZar: paidVolumeZar * 0.15,
         artistShareBeforeFeesZar: paidVolumeZar * 0.85
       },
       artists: artistsResult.rows,
-      works: worksResult.rows
+      works: worksResult.rows,
+      transactions: transactionsResult.rows.map(payment => ({
+        reference: payment.reference,
+        workId: payment.work_id,
+        artistId: payment.artist_id,
+        amountZar: Number(payment.amount_zar_cents || 0) / 100,
+        processorFeeZar: payment.processor_fee_zar_cents === null ? null : Number(payment.processor_fee_zar_cents) / 100,
+        status: payment.status,
+        createdAt: payment.created_at,
+        paidAt: payment.paid_at,
+        artistName: payment.artist_name,
+        workTitle: payment.work_title
+      }))
     });
   } catch (error) {
     console.error('Could not load admin data:', error.message);
-    res.status(500).json({ error: 'Admin data could not be loaded.' });
+    res.status(500).json({ error: 'Platform data could not be loaded.' });
   }
 });
 

@@ -1505,3 +1505,48 @@ body.artist-preview-open { overflow: hidden; }
   .artist-preview-overlay *::before,
   .artist-preview-overlay *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Phase 05 — a clearer platform control room and a store page that feels like Gesso. */
+.admin-transactions-section { margin-top: 42px; }
+.admin-transactions-table { min-width: 900px; }
+.admin-transaction-artwork { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.admin-reference-cell { color: var(--gesso-muted) !important; font-family: var(--gesso-ui); font-size: 10px; }
+.admin-payment-status { font-family: var(--gesso-ui); font-size: 9px; font-weight: 700; text-transform: capitalize; }
+.admin-payment-status::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 7px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.admin-payment-status.is-paid { color: #26744B !important; }
+.admin-payment-status.is-pending { color: #87630D !important; }
+.admin-payment-status.is-failed,
+.admin-payment-status.is-initialization_failed { color: #B74444 !important; }
+.admin-payment-status.is-unknown { color: var(--gesso-muted) !important; }
+.gesso-admin-page .admin-stat:not(.admin-stat-featured) > span { color: var(--gesso-muted) !important; }
+.gesso-admin-page .admin-heading p { color: var(--gesso-muted) !important; }
+.gesso-admin-page .admin-table-heading h2 { color: var(--gesso-carbon) !important; font-family: var(--gesso-display) !important; }
+.gesso-admin-page .admin-feedback { color: #A33B3B !important; }
+
+.gesso-store-page .store-hero { align-items: center; }
+.gesso-store-page .store-copy h1 em,
+.gesso-store-page .store-steps-section h2 em { color: var(--gesso-ultramarine) !important; }
+.gesso-store-page .store-copy > p { color: var(--gesso-muted) !important; }
+.gesso-store-page .store-status { background: rgba(217,240,74,.48) !important; color: var(--gesso-carbon) !important; }
+.gesso-store-page .store-status-dot { background: var(--gesso-ultramarine) !important; box-shadow: 0 0 0 4px rgba(41,46,255,.12) !important; }
+.gesso-store-page .store-visual { background: var(--gesso-ultramarine) !important; }
+.gesso-store-page .store-visual::before { border-color: rgba(255,255,255,.45) !important; box-shadow: 0 0 0 35px rgba(255,255,255,.08), 0 0 0 70px rgba(255,255,255,.04) !important; }
+.gesso-store-page .store-art-frame { background: var(--gesso-primer) !important; box-shadow: 0 25px 55px rgba(16,18,100,.28) !important; }
+.gesso-store-page .store-art-art { background: radial-gradient(ellipse at 28% 22%,#D9F04A 0 17%,transparent 18%),linear-gradient(135deg,#2529D8 0 33%,#D6D4CB 34% 55%,#19191C 56% 76%,#A8B0FF 77%) !important; }
+.gesso-store-page .store-brass-tag { border: 1px solid rgba(255,255,255,.35); background: var(--gesso-carbon) !important; color: var(--gesso-signal) !important; box-shadow: 0 15px 35px rgba(13,14,55,.35) !important; }
+.gesso-store-page .store-brass-tag > span { color: var(--gesso-signal) !important; }
+.gesso-store-page .store-tag-qr { border-color: var(--gesso-signal) !important; }
+.gesso-store-page .store-tag-qr i { background: var(--gesso-signal) !important; }
+.gesso-store-page .store-brass-tag small { color: rgba(255,255,255,.78) !important; }
+.gesso-store-page .store-caption { color: var(--gesso-signal) !important; }
+.gesso-store-page .store-steps-section { border-color: var(--gesso-line) !important; }
+.gesso-store-page .store-steps article { background: var(--gesso-surface) !important; border-color: var(--gesso-line) !important; }
+.gesso-store-page .store-step-number { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--gesso-signal) !important; color: var(--gesso-carbon) !important; font: 700 12px var(--gesso-ui) !important; }
+.gesso-store-page .store-steps p { color: var(--gesso-muted) !important; }
+
+@media (max-width: 720px) {
+  .admin-transactions-section { margin-top: 32px; }
+  .admin-table-heading { align-items: flex-start; gap: 12px; }
+  .admin-transaction-artwork { max-width: 190px; }
+  .gesso-store-page .store-visual { min-height: 390px; }
+}
