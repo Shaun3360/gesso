@@ -60,11 +60,9 @@ function createFreshCard(work, index) {
 
 function renderEmptyState() {
   const empty = element('div', 'gh-fresh-empty');
-  const heading = element('h3', '', 'The next discovery is still being made.');
-  const copy = element('p', '', 'New artwork from Gesso artists will appear here. In the meantime, explore how a little curiosity can go a long way.');
-  const cta = element('a', 'gh-button gh-button-dark', 'How Gesso works');
-  cta.href = '#how';
-  empty.append(heading, copy, cta);
+  const heading = element('h3', '', 'The next discovery is on its way.');
+  const copy = element('p', '', 'New work appears here as Gesso artists publish.');
+  empty.append(heading, copy);
   featuredGrid.replaceChildren(empty);
 }
 

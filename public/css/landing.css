@@ -1,12 +1,12 @@
-/* Gesso homepage v2 — expressive, art-led, not a stark white template. */
+/* Gesso homepage — concise story: hero / why / how / private layer / fresh work / artists / Art Trail. */
 :root {
   --gh-ink: #19191C;
   --gh-muted: #686970;
   --gh-blue: #292EFF;
   --gh-blue-dark: #1718B8;
-  --gh-coral: #D9F04A;
-  --gh-lilac: rgba(41,46,255,.08);
-  --gh-lime: #D9F04A;
+  --gh-signal: #D9F04A;
+  --gh-blue-wash: rgba(41,46,255,.08);
+  
   --gh-cloud: #FFFFFF;
   --gh-paper: #F3F1E9;
   --gh-white: #fff;
@@ -25,32 +25,32 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-brand img { width:28px; height:28px; object-fit:contain; }
 .gh-brand > span > span { color:var(--gh-blue); }
 .gh-nav-links { display:flex; align-items:center; gap:clamp(18px,3vw,38px); margin-left:auto; }
-.gh-nav-links a,.gh-mobile-menu a { color:#454858; text-decoration:none; font-size:12px; font-weight:600; transition:color .2s ease; }
+.gh-nav-links a,.gh-mobile-menu a { color:#454858; text-decoration:none; font-size:14px; font-weight:600; transition:color .2s ease; }
 .gh-nav-links a:hover,.gh-mobile-menu a:hover { color:var(--gh-blue); }
-.gh-nav-artist { display:inline-flex; align-items:center; gap:10px; padding:12px 18px; border-radius:999px; background:var(--gh-ink); color:white; text-decoration:none; font-size:11px; font-weight:700; transition:transform .2s ease,background .2s ease; }
+.gh-nav-artist { display:inline-flex; align-items:center; gap:10px; padding:12px 18px; border-radius:999px; background:var(--gh-ink); color:white; text-decoration:none; font-size:13px; font-weight:700; transition:transform .2s ease,background .2s ease; }
 .gh-nav-artist:hover { transform:translateY(-2px); background:var(--gh-blue); }
-.gh-menu-toggle { display:none; border:1px solid rgba(41,46,255,.18); background:var(--gh-lilac); width:42px; height:42px; border-radius:50%; color:var(--gh-ink); }
+.gh-menu-toggle { display:none; border:1px solid rgba(41,46,255,.18); background:var(--gh-blue-wash); width:42px; height:42px; border-radius:50%; color:var(--gh-ink); }
 .gh-menu-toggle svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; }
 .gh-mobile-menu { display:none; }
 .gh-hero { min-height:650px; padding-top:54px; padding-bottom:76px; display:grid; grid-template-columns:.95fr 1.05fr; align-items:center; gap:clamp(36px,7vw,96px); }
 .gh-hero-copy { position:relative; z-index:1; padding-bottom:5px; }
 .gh-eyebrow,.gh-section-kicker { display:flex; align-items:center; gap:10px; color:var(--gh-blue); font:700 10px/1.3 var(--gh-strong); letter-spacing:.15em; text-transform:uppercase; }
-.gh-eyebrow-line { width:24px; height:2px; background:var(--gh-coral); border-radius:2px; }
+.gh-eyebrow-line { width:24px; height:2px; background:var(--gh-signal); border-radius:2px; }
 .gh-hero h1 { max-width:620px; margin:22px 0 20px; font:400 clamp(58px,6.3vw,88px)/.99 var(--gh-display); letter-spacing:-.055em; }
 .gh-hero h1 em,.gh-section-head h2 em,.gh-why h2 em,.gh-private-copy h2 em,.gh-artist-copy h2 em,.gh-trail-copy h2 em,.gh-closing h2 em { color:var(--gh-blue); font-weight:400; }
 .gh-hero-lede { max-width:475px; color:var(--gh-muted); font-size:15px; line-height:1.8; }
 .gh-hero-actions { display:flex; align-items:center; gap:13px; margin-top:29px; }
-.gh-button { min-height:48px; display:inline-flex; justify-content:center; align-items:center; gap:15px; padding:0 22px; border:0; border-radius:999px; text-decoration:none; font:700 12px var(--gh-body); transition:transform .2s ease,background .2s ease,box-shadow .2s ease; }
+.gh-button { min-height:48px; display:inline-flex; justify-content:center; align-items:center; gap:15px; padding:0 22px; border:0; border-radius:999px; text-decoration:none; font:700 13px var(--gh-body); transition:transform .2s ease,background .2s ease,box-shadow .2s ease; }
 .gh-button:hover { transform:translateY(-3px); }
 .gh-button-dark { background:var(--gh-ink); color:white; box-shadow:0 9px 22px rgba(23,25,37,.12); }
 .gh-button-dark:hover { background:var(--gh-blue); box-shadow:0 12px 26px rgba(80,87,246,.2); }
 .gh-button-quiet { background:rgba(41,46,255,.08); color:var(--gh-ink); }
-.gh-button-quiet:hover { background:var(--gh-lilac); }
+.gh-button-quiet:hover { background:var(--gh-blue-wash); }
 .gh-button-light { background:white; color:var(--gh-ink); }
-.gh-button-light:hover { background:var(--gh-lime); }
+.gh-button-light:hover { background:var(--gh-signal); }
 .gh-button-white { background:white; color:var(--gh-ink); }
 .gh-hero-note { display:flex; align-items:center; gap:9px; margin-top:20px; color:#77798a; font-size:11px; }
-.gh-hero-note svg { width:15px; height:15px; fill:none; stroke:var(--gh-coral); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.gh-hero-note svg { width:15px; height:15px; fill:none; stroke:var(--gh-signal); stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
 .gh-hero-visual { min-height:510px; position:relative; }
 .gh-hero-photo { position:absolute; margin:0; overflow:hidden; border-radius:25px; background:#d8d8e5; box-shadow:0 25px 60px rgba(29,31,58,.13); }
 .gh-hero-photo img { width:100%; height:100%; object-fit:cover; }
@@ -58,7 +58,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-hero-photo-main img { object-position:center; }
 .gh-hero-photo-main figcaption { position:absolute; left:14px; bottom:14px; padding:11px 13px; border-radius:9px; background:rgba(255,255,255,.92); color:var(--gh-ink); font:700 8px var(--gh-strong); letter-spacing:.1em; }
 .gh-hero-photo-small { right:1%; bottom:2%; width:43%; height:46%; border:7px solid white; transform:rotate(4deg); }
-.gh-hero-note-card { position:absolute; z-index:3; top:11%; right:0; width:205px; padding:19px; border-radius:17px; background:var(--gh-lime); box-shadow:0 12px 35px rgba(23,25,37,.12); transform:rotate(4deg); }
+.gh-hero-note-card { position:absolute; z-index:3; top:11%; right:0; width:205px; padding:19px; border-radius:17px; background:var(--gh-signal); box-shadow:0 12px 35px rgba(23,25,37,.12); transform:rotate(4deg); }
 .gh-note-label { display:block; margin-bottom:9px; color:#565d29; font:700 8px var(--gh-strong); letter-spacing:.12em; }
 .gh-hero-note-card strong { display:block; max-width:160px; font:400 22px/1.05 var(--gh-display); letter-spacing:-.03em; }
 .gh-hero-note-card a { display:inline-block; margin-top:13px; color:var(--gh-ink); text-decoration:none; font-size:9px; font-weight:700; }
@@ -67,18 +67,18 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .image-unavailable img { visibility:hidden; }
 .gh-marquee { overflow:hidden; background:var(--gh-ink); color:white; }
 .gh-marquee-track { width:max-content; min-width:100%; display:flex; align-items:center; justify-content:space-around; gap:35px; padding:17px 25px; animation:gh-marquee 34s linear infinite; font:700 9px var(--gh-strong); letter-spacing:.19em; }
-.gh-marquee-track b { width:6px; height:6px; flex:0 0 6px; border-radius:50%; background:var(--gh-coral); }
+.gh-marquee-track b { width:6px; height:6px; flex:0 0 6px; border-radius:50%; background:var(--gh-signal); }
 @keyframes gh-marquee { to { transform:translateX(-32%); } }
 .gh-why { padding-top:118px; padding-bottom:115px; }
 .gh-why-grid { display:grid; grid-template-columns:1.05fr .75fr; gap:10%; align-items:center; margin-top:24px; }
 .gh-why h2,.gh-section-head h2,.gh-private-copy h2,.gh-artist-copy h2,.gh-trail-copy h2,.gh-closing h2 { margin:0; font:400 clamp(43px,4.8vw,64px)/1.03 var(--gh-display); letter-spacing:-.045em; }
-.gh-why-copy { color:var(--gh-muted); font-size:13px; line-height:1.85; }
+.gh-why-copy { max-width:500px; color:var(--gh-muted); font-size:15px; line-height:1.7; }
 .gh-why-copy p+p { margin-top:12px; }
 .gh-why-punch { color:var(--gh-ink); font:400 23px/1.25 var(--gh-display); }
 .gh-worlds { padding:105px 0 110px; background:#FFFFFF; }
 .gh-section-head-row { display:flex; align-items:end; justify-content:space-between; gap:35px; margin-bottom:32px; }
 .gh-section-head h2 { margin-top:17px; }
-.gh-section-head-row > p { max-width:360px; color:var(--gh-muted); font-size:13px; line-height:1.8; }
+.gh-section-head-row > p { max-width:360px; color:var(--gh-muted); font-size:15px; line-height:1.65; }
 .gh-world-grid { display:grid; grid-template-columns:1.08fr .92fr; grid-template-rows:245px 245px; gap:16px; }
 .gh-world-card { position:relative; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; min-width:0; padding:26px; border-radius:23px; color:white; text-decoration:none; background:#292d47; isolation:isolate; }
 .gh-world-card-tall { grid-row:span 2; }
@@ -91,7 +91,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-image-source-note { margin:15px 0 0; color:#6d7084; font-size:9px; line-height:1.5; }
 .gh-how { padding-top:115px; padding-bottom:120px; }
 .gh-centered { text-align:center; display:grid; justify-items:center; }
-.gh-section-head > p:last-child { max-width:490px; margin-top:16px; color:var(--gh-muted); font-size:13px; line-height:1.7; }
+.gh-section-head > p:last-child { max-width:490px; margin-top:16px; color:var(--gh-muted); font-size:15px; line-height:1.6; }
 .gh-centered .gh-section-kicker { justify-content:center; }
 .gh-steps-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:43px; }
 .gh-step-card { overflow:hidden; border-radius:22px; background:white; border:1px solid rgba(23,25,37,.08); box-shadow:0 10px 28px rgba(23,25,37,.045); }
@@ -100,23 +100,34 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-step-card:hover .gh-step-photo img { transform:scale(1.04); }
 .gh-step-bottom { padding:22px 23px 25px; }
 .gh-step-number { display:inline-flex; align-items:center; justify-content:center; width:30px; height:30px; margin-bottom:13px; border-radius:9px; background:rgba(41,46,255,.1); color:var(--gh-blue); font:700 10px var(--gh-strong); }
-.gh-step-card:nth-child(2) .gh-step-number { background:var(--gh-ink); color:var(--gh-lime); }
-.gh-step-card:nth-child(3) .gh-step-number { background:var(--gh-lime); color:var(--gh-ink); }
+.gh-step-card:nth-child(2) .gh-step-number { background:var(--gh-ink); color:var(--gh-signal); }
+.gh-step-card:nth-child(3) .gh-step-number { background:var(--gh-signal); color:var(--gh-ink); }
 .gh-step-card h3 { font:400 26px/1.1 var(--gh-display); letter-spacing:-.02em; }
-.gh-step-card p { margin-top:9px; color:var(--gh-muted); font-size:11px; line-height:1.65; }
+.gh-step-card p { margin-top:9px; color:var(--gh-muted); font-size:13px; line-height:1.55; }
 .gh-private { padding:104px 0; background:var(--gh-ink); color:white; }
 .gh-private-grid { display:grid; grid-template-columns:1fr .88fr; align-items:center; gap:9%; }
 .gh-private-image { position:relative; min-height:440px; overflow:hidden; border-radius:25px; background:#34374c; }
 .gh-private-image img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
 .gh-image-caption { position:absolute; bottom:17px; left:17px; padding:10px 13px; border-radius:8px; background:rgba(23,25,37,.78); color:white; font:700 8px var(--gh-strong); letter-spacing:.13em; }
-.gh-private-copy .gh-section-kicker { color:var(--gh-lime); }
+.gh-private-copy .gh-section-kicker { color:var(--gh-signal); }
 .gh-private-copy h2 { margin-top:20px; }
-.gh-private-copy h2 em { color:var(--gh-lime); }
-.gh-private-copy > p:not(.gh-section-kicker) { max-width:480px; margin-top:17px; color:#c3c5d3; font-size:13px; line-height:1.8; }
+.gh-private-copy h2 em { color:var(--gh-signal); }
+.gh-private-copy > p:not(.gh-section-kicker) { max-width:480px; margin-top:17px; color:#c3c5d3; font-size:15px; line-height:1.65; }
+
+.gh-private-tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:24px; }
+.gh-private-tags span { display:inline-flex; align-items:center; min-height:34px; padding:0 12px; border:1px solid rgba(217,240,74,.35); border-radius:999px; color:#f4f4f7; font:700 10px var(--gh-strong); letter-spacing:.08em; }
+.gh-private-tags span { gap:8px; min-height:38px; padding:0 13px; font-size:10px; }
+.gh-private-tags svg { width:15px; height:15px; flex:0 0 15px; fill:none; stroke:var(--gh-signal); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.gh-step-photo { position:relative; }
+.gh-nfc-tag { position:absolute; z-index:2; right:13px; bottom:13px; display:grid; justify-items:center; gap:3px; width:58px; height:73px; padding:8px 5px; border:1px solid rgba(25,25,28,.12); border-radius:10px; background:var(--gh-signal); color:var(--gh-ink); box-shadow:0 8px 18px rgba(25,25,28,.20); transform:rotate(5deg); }
+.gh-nfc-tag svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.gh-nfc-tag small { font:700 9px/1 var(--gh-strong); letter-spacing:-.04em; }
+.gh-private-note { margin-top:16px !important; color:#D9F04A !important; font:600 12px var(--gh-body) !important; }
+
 .gh-private-list { display:grid; gap:14px; margin-top:28px; }
 .gh-private-list > div { display:flex; align-items:center; gap:12px; color:#f0efff; font-size:11px; }
-.gh-private-list svg { width:20px; height:20px; flex:0 0 20px; fill:none; stroke:var(--gh-lime); stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
-.gh-private-promise { display:grid; gap:4px; margin-top:28px; padding:17px 19px; border-left:3px solid var(--gh-lime); background:rgba(255,255,255,.07); }
+.gh-private-list svg { width:20px; height:20px; flex:0 0 20px; fill:none; stroke:var(--gh-signal); stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+.gh-private-promise { display:grid; gap:4px; margin-top:28px; padding:17px 19px; border-left:3px solid var(--gh-signal); background:rgba(255,255,255,.07); }
 .gh-private-promise strong { font:400 22px var(--gh-display); }
 .gh-private-promise span { color:#bec0d0; font-size:10px; }
 .gh-fresh { padding-top:112px; padding-bottom:110px; }
@@ -127,11 +138,11 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-fresh-card:hover .gh-fresh-image img { transform:scale(1.035); }
 .gh-artwork-image-message { display:grid; place-items:center; width:100%; height:100%; color:#696d80; font-size:11px; }
 .gh-fresh-content { padding:18px 19px 20px; }
-.gh-fresh-meta { display:flex; justify-content:space-between; gap:10px; color:#76798a; font-size:9px; }
+.gh-fresh-meta { display:flex; justify-content:space-between; gap:10px; color:#76798a; font-size:11px; }
 .gh-fresh-meta strong { color:var(--gh-blue); font:700 10px var(--gh-strong); }
 .gh-fresh-content h3 { margin-top:10px; font:400 25px/1.08 var(--gh-display); letter-spacing:-.02em; }
-.gh-fresh-artist { margin-top:6px; color:var(--gh-muted); font-size:10px; }
-.gh-fresh-link { display:inline-flex; gap:10px; align-items:center; margin-top:17px; color:var(--gh-ink); text-decoration:none; font-size:10px; font-weight:700; }
+.gh-fresh-artist { margin-top:6px; color:var(--gh-muted); font-size:12px; }
+.gh-fresh-link { display:inline-flex; gap:10px; align-items:center; margin-top:17px; color:var(--gh-ink); text-decoration:none; font-size:12px; font-weight:700; }
 .gh-fresh-link span { color:var(--gh-blue); }
 .gh-fresh-empty { grid-column:1/-1; padding:38px; display:grid; justify-items:start; gap:12px; background:#FFFFFF; border-radius:20px; }
 .gh-fresh-empty h3 { max-width:460px; font:400 30px/1.1 var(--gh-display); }
@@ -143,14 +154,14 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-artist-photo { position:relative; margin:0; min-height:490px; border-radius:25px; overflow:hidden; background:#a9aa92; box-shadow:0 22px 55px rgba(37,42,12,.13); }
 .gh-artist-photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center; }
 .gh-artist-photo figcaption { position:absolute; left:17px; right:17px; bottom:17px; padding:13px 15px; border-radius:10px; background:rgba(255,255,255,.94); color:var(--gh-ink); font:700 8px var(--gh-strong); letter-spacing:.09em; }
-.gh-artist-copy .gh-section-kicker { color:var(--gh-lime); }
+.gh-artist-copy .gh-section-kicker { color:var(--gh-signal); }
 .gh-artist-copy h2 { margin-top:19px; }
 .gh-artist-copy h2 { color:#fff; }
-.gh-artist-copy h2 em { color:var(--gh-lime); }
-.gh-artist-copy > p:not(.gh-section-kicker) { margin-top:18px; color:#d3d3d8; font-size:13px; line-height:1.8; }
+.gh-artist-copy h2 em { color:var(--gh-signal); }
+.gh-artist-copy > p:not(.gh-section-kicker) { margin-top:18px; color:#d3d3d8; font-size:15px; line-height:1.65; }
 .gh-artist-share { display:flex; align-items:center; gap:16px; margin-top:22px; padding:17px; border-radius:15px; background:white; }
 .gh-artist-share strong { color:var(--gh-blue); font:700 46px/.95 var(--gh-strong); letter-spacing:-.08em; }
-.gh-artist-share span { max-width:250px; color:#4f5263; font-size:10px; line-height:1.55; }
+.gh-artist-share span { max-width:250px; color:#4f5263; font-size:13px; line-height:1.45; }
 .gh-artist-copy .gh-artist-support { margin-top:15px; color:#fff; font-weight:700; }
 .gh-artist-copy .gh-button { margin-top:22px; }
 
@@ -297,7 +308,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   overflow: hidden;
   border: 1px solid rgba(25, 25, 28, .08);
   border-radius: 2px;
-  background: var(--gh-lime, #D9F04A);
+  background: var(--gh-signal, #D9F04A);
   color: var(--gh-ink, #19191C);
   box-shadow: 0 2px 8px rgba(0, 0, 0, .12);
   font: 700 7px/1.1 var(--gh-strong, 'Space Grotesk', sans-serif);
@@ -347,7 +358,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   padding: 10px 15px;
   border: 2px solid var(--gh-ink, #19191C);
   border-radius: 999px;
-  background: var(--gh-lime, #D9F04A);
+  background: var(--gh-signal, #D9F04A);
   color: var(--gh-ink, #19191C);
   box-shadow: 0 5px 14px rgba(25, 25, 28, .13);
   transform: rotate(3deg);
@@ -378,7 +389,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 }
 .gh-trail-cta-brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
 .gh-trail-reveal-mark { display: grid; place-items: center; width: 48px; height: 48px; flex: 0 0 48px; border: 1px solid rgba(217,240,74,.38); border-radius: 14px; background: rgba(217,240,74,.1); }
-.gh-trail-reveal-mark svg { width: 31px; height: 31px; fill: none; stroke: var(--gh-lime); stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
+.gh-trail-reveal-mark svg { width: 31px; height: 31px; fill: none; stroke: var(--gh-signal); stroke-width: 3; stroke-linecap: square; stroke-linejoin: miter; }
 .gh-trail-reveal-mark .gh-trail-reveal-inner { stroke-width: 2; }
 .gh-trail-cta-copy { display: grid; gap: 5px; }
 .gh-trail-cta-copy strong { font: 400 25px/1.05 var(--gh-display); letter-spacing: -.025em; }
@@ -390,9 +401,9 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   gap: 12px;
   min-height: 48px;
   padding: 0 21px;
-  border: 1px solid var(--gh-lime);
+  border: 1px solid var(--gh-signal);
   border-radius: 999px;
-  background: var(--gh-lime);
+  background: var(--gh-signal);
   color: var(--gh-ink);
   text-decoration: none;
   font: 700 11px var(--gh-strong);
@@ -403,17 +414,17 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-trail-cta-link svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .gh-closing { padding:112px 0 118px; background:var(--gh-ink); color:white; text-align:center; }
 .gh-closing-inner { display:grid; justify-items:center; }
-.gh-closing .gh-section-kicker { color:var(--gh-lime); justify-content:center; }
+.gh-closing .gh-section-kicker { color:var(--gh-signal); justify-content:center; }
 .gh-closing h2 { max-width:900px; margin-top:22px; color:white; }
-.gh-closing h2 em { color:var(--gh-lime); }
+.gh-closing h2 em { color:var(--gh-signal); }
 .gh-closing-inner > p:not(.gh-section-kicker) { margin-top:17px; color:#c7c8d5; font-size:12px; }
 .gh-closing .gh-button { margin-top:24px; }
 .gh-footer { min-height:88px; display:flex; align-items:center; justify-content:space-between; gap:20px; }
 .gh-footer > span { color:#77798a; font-size:10px; }
 .gh-footer nav { display:flex; gap:20px; }
-.gh-footer nav a { color:#535668; text-decoration:none; font-size:10px; font-weight:600; }
+.gh-footer nav a { color:#535668; text-decoration:none; font-size:12px; font-weight:600; }
 .gh-footer nav a:hover { color:var(--gh-blue); }
-.gh-payment-notice { width:min(1180px,calc(100% - 48px)); margin:18px auto 0; padding:16px 19px; border:1px solid rgba(41,46,255,.25); border-left:5px solid var(--gh-lime); border-radius:14px; background:#fff; color:var(--gh-ink); }
+.gh-payment-notice { width:min(1180px,calc(100% - 48px)); margin:18px auto 0; padding:16px 19px; border:1px solid rgba(41,46,255,.25); border-left:5px solid var(--gh-signal); border-radius:14px; background:#fff; color:var(--gh-ink); }
 .gh-payment-notice p { margin-top:5px; font-size:12px; line-height:1.55; }
 @media (max-width:980px) {
   .gh-hero { gap:28px; min-height:585px; }
@@ -434,7 +445,7 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-mobile-menu a:last-child { border-bottom:0; }
   .gh-hero { min-height:0; grid-template-columns:1fr; gap:25px; padding-top:33px; padding-bottom:64px; }
   .gh-hero h1 { margin:18px 0; font-size:clamp(48px,11.5vw,68px); }
-  .gh-hero-lede { max-width:540px; font-size:13px; }
+  .gh-hero-lede { max-width:540px; font-size:15px; line-height:1.65; }
   .gh-hero-actions { flex-wrap:wrap; gap:9px; }
   .gh-button { min-height:46px; }
   .gh-hero-visual { min-height:clamp(340px,95vw,470px); margin-top:4px; }
@@ -447,10 +458,10 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-why { padding-top:78px; padding-bottom:78px; }
   .gh-why-grid { grid-template-columns:1fr; gap:22px; margin-top:18px; }
   .gh-why h2,.gh-section-head h2,.gh-private-copy h2,.gh-artist-copy h2,.gh-trail-copy h2 { font-size:clamp(40px,10vw,53px); }
-  .gh-why-copy { font-size:12px; }
+  .gh-why-copy { font-size:15px; line-height:1.6; }
   .gh-worlds { padding:78px 0 80px; }
   .gh-section-head-row { align-items:start; flex-direction:column; gap:14px; margin-bottom:25px; }
-  .gh-section-head-row > p { max-width:550px; }
+  .gh-section-head-row > p { max-width:550px; font-size:14px; }
   .gh-world-grid { grid-template-columns:1fr 1fr; grid-template-rows:300px 225px; gap:10px; }
   .gh-world-card { padding:16px; border-radius:16px; }
   .gh-world-card-tall { grid-column:span 2; grid-row:auto; }
@@ -463,17 +474,18 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gh-step-photo { height:100%; min-height:180px; }
   .gh-step-bottom { align-self:center; padding:17px; }
   .gh-step-card h3 { font-size:23px; }
+  .gh-step-card p { font-size:13px; }
   .gh-private { padding:78px 0; }
   .gh-private-grid { grid-template-columns:1fr; gap:30px; }
   .gh-private-image { min-height:330px; }
-  .gh-private-copy > p:not(.gh-section-kicker) { font-size:12px; }
+  .gh-private-copy > p:not(.gh-section-kicker) { font-size:14px; }
   .gh-fresh { padding-top:80px; padding-bottom:80px; }
   .gh-fresh-track { grid-auto-columns:minmax(78vw,1fr); gap:13px; margin-right:-18px; padding-right:18px; }
   .gh-fresh-image { height:300px; }
   .gh-artist { padding:78px 0; }
   .gh-artist-grid { grid-template-columns:1fr; gap:30px; }
   .gh-artist-photo { min-height:360px; }
-  .gh-artist-copy > p:not(.gh-section-kicker) { font-size:12px; }
+  .gh-artist-copy > p:not(.gh-section-kicker) { font-size:14px; }
   .gh-trail { padding:78px 0 84px; }
   .gh-trail-head { align-items:stretch; flex-direction:column; gap:20px; margin-bottom:22px; }
   .gh-trail-intro h2 { font-size:clamp(42px,10.5vw,56px); }
@@ -521,11 +533,11 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
   .gesso-home-v2 *, .gesso-home-v2 *::before, .gesso-home-v2 *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
 }
 
-/* Gesso signature pass: confident, ownable, less decorative colour. */
+/* Gesso signature pass: Ultramarine, Signal, Carbon and Primer. */
 .gesso-home-v2 { background:var(--gh-paper); }
-.gh-eyebrow-line { background:var(--gh-lime); }
+.gh-eyebrow-line { background:var(--gh-signal); }
 .gh-marquee { background:var(--gh-blue); }
-.gh-marquee-track b { background:var(--gh-lime); }
+.gh-marquee-track b { background:var(--gh-signal); }
 .gh-worlds { background:var(--gh-paper); }
 .gh-world-card { border-radius:18px; }
 .gh-artist { background:var(--gh-ink); }
@@ -533,9 +545,9 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-artist-photo figcaption { border-radius:3px; }
 .gh-artist-share { border-radius:14px; }
 .gh-artist-share strong { color:var(--gh-blue); }
-.gh-artist-share { border-left:4px solid var(--gh-lime); }
+.gh-artist-share { border-left:4px solid var(--gh-signal); }
 .gh-closing { background:var(--gh-ink); }
-.gh-closing h2 em { color:var(--gh-lime); }
+.gh-closing h2 em { color:var(--gh-signal); }
 .gh-section-kicker { color:var(--gh-blue); }
 .gh-button-dark:hover { background:var(--gh-blue-dark); }
 .gh-hero-note-card { background:var(--gh-signal, #D9F04A); }
