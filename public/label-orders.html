@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F3F1E9">
+  <title>My label orders — Gesso</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/brand.css">
+</head>
+<body class="unlocked-page gesso-orders-page">
+  <header class="site-nav"><a href="/dashboard.html" class="gesso-wordmark"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a><a href="/dashboard.html" class="button button-light">Back to your studio</a></header>
+  <main class="page-width gesso-orders-main">
+    <span class="section-kicker">YOUR PRINTED GESSO LABELS</span>
+    <h1>My label orders.</h1>
+    <p class="gesso-page-intro">Every order belongs to one artwork. Keep track of the labels you've ordered and where they're on their way to.</p>
+    <div id="label-orders-feedback" class="gesso-page-feedback" role="status" aria-live="polite"></div>
+    <div id="label-orders-list" class="gesso-orders-list" aria-live="polite"><div class="gesso-empty-card">Loading your label orders…</div></div>
+    <div class="gesso-orders-footnote"><strong>Need another label?</strong><span>Open that artwork in your studio and choose its QR code to place a new order.</span></div>
+  </main>
+  <script src="js/label-orders.js" defer></script>
+</body>
+</html>

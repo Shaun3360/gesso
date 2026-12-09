@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#292EFF">
+  <title>Label fulfilment — Gesso Admin</title><link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/brand.css">
+</head>
+<body class="unlocked-page gesso-admin-page">
+  <header class="site-nav admin-nav"><a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a><span class="admin-label">THE PLATFORM STUDIO</span><div class="admin-nav-actions"><a href="/admin-dashboard.html" class="auth-back-link">Platform overview ↗</a><button id="admin-logout-btn" class="admin-logout-btn" type="button">Sign out</button></div></header>
+  <main class="page-width gesso-admin-page-main">
+    <span class="section-kicker">MANUAL FULFILMENT</span><h1>QR label orders.</h1><p class="gesso-page-intro">One order belongs to one artwork. Update its status as you prepare and deliver the labels.</p>
+    <p id="admin-orders-feedback" class="gesso-page-feedback" role="status" aria-live="polite"></p>
+    <div id="admin-tag-orders-list" class="gesso-admin-order-list"><div class="gesso-empty-card">Loading orders…</div></div>
+  </main>
+  <script src="js/admin-tag-orders.js" defer></script>
+</body>
+</html>

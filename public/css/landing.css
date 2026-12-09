@@ -119,9 +119,9 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-private-tags span { gap:8px; min-height:38px; padding:0 13px; font-size:10px; }
 .gh-private-tags svg { width:15px; height:15px; flex:0 0 15px; fill:none; stroke:var(--gh-signal); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .gh-step-photo { position:relative; }
-.gh-nfc-tag { position:absolute; z-index:2; right:13px; bottom:13px; display:grid; justify-items:center; gap:3px; width:58px; height:73px; padding:8px 5px; border:1px solid rgba(25,25,28,.12); border-radius:10px; background:var(--gh-signal); color:var(--gh-ink); box-shadow:0 8px 18px rgba(25,25,28,.20); transform:rotate(5deg); }
-.gh-nfc-tag svg { width:30px; height:30px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
-.gh-nfc-tag small { font:700 9px/1 var(--gh-strong); letter-spacing:-.04em; }
+.gh-qr-tag { position:absolute; z-index:2; right:13px; bottom:13px; display:grid; justify-items:center; gap:4px; width:76px; padding:7px 7px 6px; border:1px solid rgba(25,25,28,.12); border-radius:8px; background:var(--gh-primer, #F3F1E9); color:var(--gh-ink); box-shadow:0 8px 18px rgba(25,25,28,.20); transform:rotate(3deg); }
+.gh-qr-tag svg { display:block; width:52px; height:52px; background:#fff; }
+.gh-qr-tag small { font:700 8px/1 var(--gh-strong); letter-spacing:.14em; }
 .gh-private-note { margin-top:16px !important; color:#D9F04A !important; font:600 12px var(--gh-body) !important; }
 
 .gh-private-list { display:grid; gap:14px; margin-top:28px; }

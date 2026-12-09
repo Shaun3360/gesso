@@ -572,7 +572,8 @@
             email,
             unlockedIds: readCollection(),
             favouriteIds: storageReadJson('gesso_favourites', []),
-            notes: storageReadJson('gesso_collector_notes', {})
+            notes: storageReadJson('gesso_collector_notes', {}),
+            trailMemories: storageReadJson('gesso_trail_memories', {})
           })
         });
         const data = await response.json();

@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=DM+Serif+Display:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tus-js-client@4/dist/tus.min.js" defer></script>
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/brand.css">
   <style>
@@ -61,7 +62,7 @@
       <span class="eyebrow">YOUR STUDIO</span>
       <span class="artist-name" id="header-artist-name">Loading...</span>
       <div style="margin-top: 8px; display: flex; gap: 12px; justify-content: flex-end;">
-        <a href="store.html" class="btn-secondary" style="padding: 4px 8px; font-size: 10px; text-decoration: none;">Order Tags</a>
+        <a href="/label-orders.html" class="btn-secondary" style="padding: 4px 8px; font-size: 10px; text-decoration: none;">My label orders</a>
         <button id="edit-profile-btn" class="btn-secondary" style="padding: 4px 8px; font-size: 10px;">Edit Profile</button>
         <button id="logout-btn" style="background: none; border: none; color: var(--muted); font-size: 10px; cursor: pointer; text-decoration: underline;">Log out</button>
       </div>
@@ -312,16 +313,62 @@
     </div>
   </div>
 
-  <!-- MODAL: QR CODE -->
+  <!-- MODAL: ARTWORK QR + PRINTED LABEL OPTIONS -->
   <div id="qr-modal" class="modal">
-    <div class="modal-content" style="text-align: center;">
-      <h2>Your Tag is Ready</h2>
-      <p class="modal-sub">Print this QR code and place it next to your artwork.</p>
-      <div style="background: white; padding: 24px; display: inline-block; border-radius: 16px; margin-bottom: 24px;">
-        <div id="qrcode"></div>
+    <div class="modal-content gesso-qr-modal">
+      <span class="section-kicker">YOUR ARTWORK IS READY</span>
+      <h2>Your artwork has its own QR.</h2>
+      <p class="modal-sub">Visitors can scan this from beside the artwork and step into its private layer.</p>
+      <div class="gesso-qr-preview"><div id="qrcode" aria-label="Artwork QR code"></div></div>
+      <strong id="qr-artwork-title" class="gesso-qr-title">Preparing artwork…</strong>
+      <p id="qr-link" class="gesso-qr-url"></p>
+      <div class="gesso-qr-downloads">
+        <button type="button" id="qr-download-svg" class="btn-secondary">Download SVG</button>
+        <button type="button" id="qr-download-png" class="btn-secondary">Download PNG</button>
+        <button type="button" id="qr-print-label" class="btn-secondary">Print label / Save PDF</button>
       </div>
-      <p style="font-size: 12px; color: var(--muted); margin-bottom: 24px;" id="qr-link"></p>
-      <button type="button" id="close-qr-btn" class="btn-primary" style="width: 100%;">Done</button>
+      <div class="gesso-qr-order-card">
+        <span class="section-kicker">WANT US TO PRINT IT?</span>
+        <h3>We'll make the label for you.</h3>
+        <p>Choose how many labels you need for this artwork and have them delivered to you.</p>
+        <button type="button" id="qr-order-label" class="btn-primary" hidden>Order printed labels <span aria-hidden="true">↗</span></button>
+      </div>
+      <p class="gesso-qr-footnote">Rather print it yourself? Your QR will stay available in your studio.</p>
+      <button type="button" id="close-qr-btn" class="btn-secondary gesso-qr-done">Done</button>
+    </div>
+  </div>
+
+  <!-- MODAL: ONE ARTWORK, ONE LABEL ORDER -->
+  <div id="label-order-modal" class="modal">
+    <div class="modal-content gesso-label-order-modal">
+      <span class="section-kicker">A LABEL FOR THIS ARTWORK</span>
+      <h2>Let's get it ready for the wall.</h2>
+      <p class="modal-sub">This order is just for the artwork below. Your other artworks have their own QR labels and orders.</p>
+      <div class="gesso-order-artwork-name" id="label-order-work-title">Artwork</div>
+      <p id="label-order-price-copy" class="gesso-order-price-copy">Checking the label price…</p>
+      <form id="label-order-form">
+        <div class="form-group">
+          <label for="label-order-quantity">How many labels?</label>
+          <input type="number" id="label-order-quantity" min="1" max="50" step="1" value="1" required>
+        </div>
+        <fieldset class="gesso-delivery-fieldset">
+          <legend>Where should we deliver them?</legend>
+          <div class="form-group"><label for="label-recipient-name">Your name</label><input id="label-recipient-name" autocomplete="name" maxlength="160" required></div>
+          <div class="form-group"><label for="label-recipient-phone">Phone number</label><input id="label-recipient-phone" type="tel" autocomplete="tel" maxlength="40" required></div>
+          <div class="form-group"><label for="label-address-1">Street address</label><input id="label-address-1" autocomplete="address-line1" maxlength="200" required></div>
+          <div class="form-group"><label for="label-address-2">Building / unit <span class="optional-label">Optional</span></label><input id="label-address-2" autocomplete="address-line2" maxlength="200"></div>
+          <div class="form-group"><label for="label-suburb">Suburb <span class="optional-label">Optional</span></label><input id="label-suburb" autocomplete="address-level3" maxlength="120"></div>
+          <div class="gesso-address-row">
+            <div class="form-group"><label for="label-city">City / town</label><input id="label-city" autocomplete="address-level2" maxlength="120" required></div>
+            <div class="form-group"><label for="label-province">Province</label><input id="label-province" autocomplete="address-level1" maxlength="120" required></div>
+          </div>
+          <div class="form-group"><label for="label-postal-code">Postal code</label><input id="label-postal-code" autocomplete="postal-code" maxlength="20" required></div>
+          <div class="form-group"><label for="label-delivery-notes">Delivery notes <span class="optional-label">Optional</span></label><textarea id="label-delivery-notes" rows="2" maxlength="500" placeholder="Anything helpful for finding the address?"></textarea></div>
+        </fieldset>
+        <div class="gesso-order-total-row"><span>Order total</span><strong id="label-order-total">Checking price…</strong></div>
+        <p id="label-order-feedback" class="gesso-order-feedback" role="status" aria-live="polite"></p>
+        <div class="modal-actions"><button type="button" id="label-order-cancel" class="btn-secondary">Not now</button><button type="submit" id="label-order-submit" class="btn-primary" disabled>Continue to payment</button></div>
+      </form>
     </div>
   </div>
 

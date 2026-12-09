@@ -616,16 +616,18 @@ function renderCollection() {
 async function recoverCloudCollection() {
   const params = new URLSearchParams(window.location.search);
   const token = params.get('token');
-  const endpoint = token
-    ? `/api/recover-collection?token=${encodeURIComponent(token)}`
-    : '/api/collector/session';
+  if (token) {
+    window.location.replace(`/confirm-link.html?type=collection&token=${encodeURIComponent(token)}`);
+    return;
+  }
+  const endpoint = '/api/collector/session';
 
   try {
     const response = await fetch(endpoint, {
       headers: { Accept: 'application/json' },
       credentials: 'same-origin'
     });
-    if (!token && response.status === 401) return;
+    if (response.status === 401) return;
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not restore this collection.');
 
@@ -644,8 +646,7 @@ async function recoverCloudCollection() {
     }
     try { localStorage.setItem('gesso_buyer_email', data.email || ''); } catch (_) {}
     cloudCollectionReady = true;
-    if (token) window.history.replaceState({}, document.title, 'collection.html');
-    if (saveFeedback && token) saveFeedback.textContent = 'Your collection is back. Your discoveries are waiting.';
+    if (saveFeedback) saveFeedback.textContent = 'Your collection is back. Your discoveries are waiting.';
     if (saveForm) saveForm.querySelector('input').value = data.email || '';
     if (localDirty || hasNewLocalDiscoveries) {
       writeStorage('gesso_collector_preferences_dirty', true);
@@ -656,7 +657,6 @@ async function recoverCloudCollection() {
   } catch (error) {
     console.warn('Collection recovery was not completed:', error);
     if (token && saveFeedback) saveFeedback.textContent = error.message;
-    if (token) window.history.replaceState({}, document.title, 'collection.html');
   }
 }
 async function loadCollection() {

@@ -81,7 +81,7 @@
     </section>
 
     <div class="private-bottom-row">
-      <a href="/" class="gate-back-link">← Find another artwork</a>
+      <div class="private-help-links"><a href="/" class="gate-back-link">← Find another artwork</a><a href="/support.html?topic=Artwork%20access" class="gate-back-link">Need help?</a></div>
       <button id="report-btn" class="report-link" type="button">Report this content</button>
     </div>
   </main>
@@ -128,12 +128,28 @@
 
     document.getElementById('report-btn').addEventListener('click', async () => {
       const workId = new URLSearchParams(window.location.search).get('id');
-      if (workId && confirm('Would you like to report this artwork for review?')) {
-        const response = await fetch(`/api/report/${encodeURIComponent(workId)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: 'Visitor report' }) });
-        if (response.ok) {
-          document.getElementById('report-btn').textContent = 'Thank you — reported';
-          document.getElementById('report-btn').disabled = true;
-        }
+      if (!workId) return;
+      const reason = window.prompt('Why are you reporting this artwork? Enter one: copyright, inappropriate, misleading or other.');
+      if (!reason) return;
+      const normalizedReason = reason.trim().toLowerCase();
+      if (!['copyright', 'inappropriate', 'misleading', 'other'].includes(normalizedReason)) {
+        window.alert('Please choose copyright, inappropriate, misleading or other.');
+        return;
+      }
+      const details = window.prompt('Anything else we should know? (Optional)') || '';
+      const button = document.getElementById('report-btn');
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/report/${encodeURIComponent(workId)}`, {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+          body: JSON.stringify({ reason: normalizedReason, details })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Your report could not be submitted.');
+        button.textContent = 'Thank you — reported';
+      } catch (error) {
+        button.disabled = false;
+        window.alert(error.message);
       }
     });
 

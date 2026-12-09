@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#F3F1E9">
-  <meta name="description" content="Tap or scan the Gesso tag. Get closer to the artist’s story, process and sound — and support the person who made it.">
+  <meta name="description" content="Scan the Gesso QR beside an artwork. Get closer to the artist’s story, process and sound — and support the person who made it.">
   <title>Gesso — You saw the art. Now step inside it.</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -45,7 +45,7 @@
       <div class="gh-hero-copy">
         <p class="gh-eyebrow"><span class="gh-eyebrow-line"></span> ART HAS A WHOLE OTHER SIDE</p>
         <h1>You saw the art.<br><em>Now step inside it.</em></h1>
-        <p class="gh-hero-lede">Tap or scan the little Gesso tag beside the artwork. Step into the artist’s story, sketches and studio moments.</p>
+        <p class="gh-hero-lede">Scan the little Gesso QR beside the artwork. Step into the artist’s story, sketches and studio moments.</p>
         <div class="gh-hero-actions">
           <a class="gh-button gh-button-dark" href="#fresh">Explore the art <span aria-hidden="true">↗</span></a>
           <a class="gh-button gh-button-quiet" href="#how">See how it works <span aria-hidden="true">↗</span></a>
@@ -105,12 +105,15 @@
         <article class="gh-step-card">
           <div class="gh-step-photo">
             <img src="https://images.squarespace-cdn.com/content/v1/5963d44e03596ece54830d99/1757439887148-R0C7EKE7H5BDX6S6ZDGX/ArmenianMus_SerjTankianArtExhibit_033.jpg" alt="A visitor using a phone to capture an artwork in a gallery" loading="lazy" onerror="this.closest('.gh-step-photo').classList.add('image-unavailable')">
-            <span class="gh-nfc-tag" aria-hidden="true">
-              <svg viewBox="0 0 48 48"><path d="M8 19V8h11M29 8h11v11M40 29v11H29M19 40H8V29"/><path d="M19 19h10v10H19z"/><path d="M33 20c3 2 3 6 0 8M36 16c5 4 5 12 0 16"/></svg>
-              <small>gesso.</small>
+            <span class="gh-qr-tag" aria-hidden="true">
+              <svg viewBox="0 0 32 32" shape-rendering="crispEdges">
+                <rect width="32" height="32" fill="#fff"/>
+                <path fill="#19191C" d="M2 2h10v10H2zM20 2h10v10H20zM2 20h10v10H2zM5 5v4h4V5zM23 5v4h4V5zM5 23v4h4v-4zM15 2h3v3h-3zM14 8h3v3h-3zM15 15h3v3h-3zM20 15h3v3h-3zM26 15h4v3h-4zM14 20h3v3h-3zM18 24h3v6h-3zM23 21h3v3h-3zM27 25h3v5h-3zM14 27h2v3h-2z"/>
+              </svg>
+              <small>SCAN</small>
             </span>
           </div>
-          <div class="gh-step-bottom"><span class="gh-step-number">02</span><h3>Tap or scan.</h3><p>The little Gesso tag opens its page.</p></div>
+          <div class="gh-step-bottom"><span class="gh-step-number">02</span><h3>Scan the code.</h3><p>The Gesso QR opens the artwork.</p></div>
         </article>
         <article class="gh-step-card">
           <div class="gh-step-photo"><img src="https://bostonglobe-prod.cdn.arcpublishing.com/resizer/v2/X6VINPF3MEI6HNNAV3U5TIGJSU.jpg?auth=5a009dee8d52bf0eb73bc4821a08b20ce27067f19400f2b07e657d4ed46ad581&amp;width=1440" alt="An older painter working on a colourful canvas in his studio" loading="lazy" onerror="this.closest('.gh-step-photo').classList.add('image-unavailable')"></div>
@@ -225,6 +228,7 @@
     <a class="gh-brand" href="/" aria-label="Gesso home"><img src="logo.svg" alt="" width="27" height="27"><span>gesso<span>.</span></span></a>
     <span>Discover. Unlock. Collect.</span>
     <nav aria-label="Footer navigation"><a href="/collection.html">My collection</a><a href="/login.html">Artist login</a></nav>
-  </footer>
+  <div class="gh-footer-support"><a href="/support.html">Support</a></div>
+    </footer>
 </body>
 </html>

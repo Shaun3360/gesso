@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#292EFF">
+  <title>Reports & support — Gesso Admin</title><link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/brand.css">
+</head>
+<body class="unlocked-page gesso-admin-page">
+  <header class="site-nav admin-nav"><a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a><span class="admin-label">THE PLATFORM STUDIO</span><div class="admin-nav-actions"><a href="/admin-dashboard.html" class="auth-back-link">Platform overview ↗</a><button id="admin-logout-btn" class="admin-logout-btn" type="button">Sign out</button></div></header>
+  <main class="page-width gesso-admin-page-main">
+    <span class="section-kicker">CARE & CONTENT</span><h1>Reports & support.</h1><p class="gesso-page-intro">Review artwork reports and respond to people who need help with Gesso.</p>
+    <p id="admin-support-feedback" class="gesso-page-feedback" role="status" aria-live="polite"></p>
+    <section class="gesso-admin-inbox-section"><h2>Artwork reports</h2><div id="admin-reports-list" class="gesso-admin-inbox-list">Loading reports…</div></section>
+    <section class="gesso-admin-inbox-section"><h2>Support messages</h2><div id="admin-support-list" class="gesso-admin-inbox-list">Loading support messages…</div></section>
+  </main>
+  <script src="js/admin-support.js" defer></script>
+</body>
+</html>

@@ -1,6 +1,5 @@
 const express = require('express');
 const path = require('path');
-const multer = require('multer');
 const cookieParser = require('cookie-parser');
 const crypto = require('crypto');
 require('dotenv').config();
@@ -9,6 +8,7 @@ const { Resend } = require('resend');
 const { createClient } = require('@supabase/supabase-js');
 const { Pool } = require('pg');
 const { verifyPaystackWebhookSignature } = require('./lib/paystack-webhook');
+const { parseTagPricing, calculateTagOrderTotal } = require('./lib/tag-pricing');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -16,6 +16,7 @@ const STORAGE_BUCKET = 'artwork-media';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const PAYSTACK_WEBHOOK_SECRET = process.env.PAYSTACK_WEBHOOK_SECRET || '';
 const PAYSTACK_WEBHOOK_SECRET_PREVIOUS = process.env.PAYSTACK_WEBHOOK_SECRET_PREVIOUS || '';
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || '';
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 const supabase = process.env.SUPABASE_URL && process.env.SUPABASE_KEY
   ? createClient(process.env.SUPABASE_URL, process.env.SUPABASE_KEY)
@@ -237,6 +238,75 @@ async function initDB() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     );
 
+    CREATE TABLE IF NOT EXISTS artist_media_uploads (
+      path TEXT PRIMARY KEY,
+      artist_id VARCHAR(50) NOT NULL REFERENCES artists(id) ON DELETE CASCADE,
+      field VARCHAR(30) NOT NULL,
+      content_type VARCHAR(120) NOT NULL,
+      declared_size BIGINT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      consumed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS gesso_tag_orders (
+      id VARCHAR(100) PRIMARY KEY,
+      payment_reference VARCHAR(100) UNIQUE NOT NULL,
+      artist_id VARCHAR(50) NOT NULL REFERENCES artists(id) ON DELETE RESTRICT,
+      work_id VARCHAR(50) NOT NULL REFERENCES works(id) ON DELETE RESTRICT,
+      work_title VARCHAR(255) NOT NULL,
+      quantity INTEGER NOT NULL CHECK (quantity BETWEEN 1 AND 50),
+      unit_price_zar_cents INTEGER NOT NULL CHECK (unit_price_zar_cents > 0),
+      delivery_zar_cents INTEGER NOT NULL DEFAULT 0 CHECK (delivery_zar_cents >= 0),
+      amount_zar_cents INTEGER NOT NULL CHECK (amount_zar_cents > 0),
+      processor_fee_zar_cents INTEGER,
+      artist_email VARCHAR(255) NOT NULL,
+      recipient_name VARCHAR(160) NOT NULL,
+      phone VARCHAR(40) NOT NULL,
+      address_line1 VARCHAR(200) NOT NULL,
+      address_line2 VARCHAR(200),
+      suburb VARCHAR(120),
+      city VARCHAR(120) NOT NULL,
+      province VARCHAR(120) NOT NULL,
+      postal_code VARCHAR(20) NOT NULL,
+      delivery_notes VARCHAR(500),
+      status VARCHAR(24) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','failed','paid','preparing','dispatched','delivered','cancelled','refunded')),
+      tracking_number VARCHAR(120),
+      courier_note VARCHAR(160),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      paid_at TIMESTAMPTZ,
+      dispatched_at TIMESTAMPTZ,
+      delivered_at TIMESTAMPTZ,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS content_reports (
+      id BIGSERIAL PRIMARY KEY,
+      work_id VARCHAR(50) NOT NULL REFERENCES works(id) ON DELETE RESTRICT,
+      reason VARCHAR(80) NOT NULL,
+      details VARCHAR(1000),
+      reporter_email VARCHAR(254),
+      status VARCHAR(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open','reviewing','resolved','dismissed')),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      reviewed_at TIMESTAMPTZ
+    );
+
+    CREATE TABLE IF NOT EXISTS support_messages (
+      id BIGSERIAL PRIMARY KEY,
+      email VARCHAR(254) NOT NULL,
+      topic VARCHAR(80) NOT NULL,
+      message VARCHAR(3000) NOT NULL,
+      reference VARCHAR(120),
+      status VARCHAR(20) NOT NULL DEFAULT 'open' CHECK (status IN ('open','in_progress','resolved')),
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      resolved_at TIMESTAMPTZ
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tag_orders_artist_created ON gesso_tag_orders (artist_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_tag_orders_status_created ON gesso_tag_orders (status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_content_reports_status_created ON content_reports (status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_support_messages_status_created ON support_messages (status, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_artist_media_pending ON artist_media_uploads (artist_id, expires_at) WHERE consumed_at IS NULL;
     CREATE INDEX IF NOT EXISTS idx_works_active_id ON works (id DESC) WHERE archived_at IS NULL;
     CREATE INDEX IF NOT EXISTS idx_payments_work_status ON gesso_payments (work_id, status);
     CREATE INDEX IF NOT EXISTS idx_payments_artist_status ON gesso_payments (artist_id, status);
@@ -247,26 +317,51 @@ async function initDB() {
   console.log('PostgreSQL tables and Gesso migrations are ready.');
 }
 
-// Media objects are stored by path. Signed URLs are issued only to the intended view.
-const storage = multer.memoryStorage();
-const upload = multer({
-  storage,
-  limits: { fileSize: 50 * 1024 * 1024, files: 8 },
-  fileFilter: (req, file, callback) => {
-    const allowed = {
-      coverImage: file.mimetype.startsWith('image/') && file.mimetype !== 'image/svg+xml',
-      profileImage: file.mimetype.startsWith('image/') && file.mimetype !== 'image/svg+xml',
-      sketches: file.mimetype.startsWith('image/') && file.mimetype !== 'image/svg+xml',
-      audio: file.mimetype.startsWith('audio/'),
-      moodAudio: file.mimetype.startsWith('audio/'),
-      video: file.mimetype.startsWith('video/')
-    };
-    if (allowed[file.fieldname]) return callback(null, true);
-    const error = new Error(`The file type for ${file.fieldname} is not supported.`);
-    error.status = 415;
-    callback(error);
-  }
+// Media objects are stored privately in Supabase. Artist uploads use short-lived signed TUS
+// URLs so large videos go directly from the browser to storage rather than through Render RAM.
+const MEDIA_LIMITS = Object.freeze({
+  coverImage: 12 * 1024 * 1024,
+  profileImage: 12 * 1024 * 1024,
+  sketches: 12 * 1024 * 1024,
+  audio: 20 * 1024 * 1024,
+  moodAudio: 20 * 1024 * 1024,
+  video: 100 * 1024 * 1024
 });
+const MEDIA_TYPES = Object.freeze({
+  coverImage: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+  profileImage: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+  sketches: ['image/jpeg', 'image/png', 'image/webp', 'image/avif'],
+  audio: ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm'],
+  moodAudio: ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/wav', 'audio/x-wav', 'audio/ogg', 'audio/webm'],
+  video: ['video/mp4', 'video/webm', 'video/quicktime']
+});
+const MIME_EXTENSIONS = Object.freeze({
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif',
+  'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/wav': 'wav',
+  'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/webm': 'webm',
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov'
+});
+
+function isArtistMediaPath(artistId, field, value) {
+  if (typeof value !== 'string' || value.length > 500 || value.includes('..')) return false;
+  return value.startsWith(`${artistId}/${field}/`) && /^[a-zA-Z0-9_./-]+$/.test(value);
+}
+
+async function consumeArtistMediaPath(artistId, field, value) {
+  if (!isArtistMediaPath(artistId, field, value)) return false;
+  const result = await query(
+    `UPDATE artist_media_uploads SET consumed_at = NOW()
+     WHERE path = $1 AND artist_id = $2 AND field = $3
+       AND consumed_at IS NULL AND expires_at > NOW()
+     RETURNING path`,
+    [value, artistId, field]
+  );
+  return result.rowCount === 1;
+}
+
+function configuredTagPricing() {
+  return parseTagPricing(process.env.TAG_LABEL_UNIT_PRICE_ZAR, process.env.TAG_LABEL_DELIVERY_ZAR);
+}
 
 function makeRateLimiter({ windowMs, max, message }) {
   const attempts = new Map();
@@ -295,6 +390,8 @@ const adminLoginLimiter = makeRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, me
 const checkoutLimiter = makeRateLimiter({ windowMs: 10 * 60 * 1000, max: 12, message: 'Too many checkout attempts. Please try again in a little while.' });
 const collectionSaveLimiter = makeRateLimiter({ windowMs: 15 * 60 * 1000, max: 5, message: 'Too many collection-save attempts. Please try again in a little while.' });
 const collectorPreferencesLimiter = makeRateLimiter({ windowMs: 60 * 1000, max: 30, message: 'Too many collection updates. Please try again in a moment.' });
+const contentReportLimiter = makeRateLimiter({ windowMs: 60 * 60 * 1000, max: 5, message: 'Too many reports from this connection. Please try again later.' });
+const supportMessageLimiter = makeRateLimiter({ windowMs: 60 * 60 * 1000, max: 5, message: 'Too many support requests. Please try again later.' });
 
 function storagePathFromValue(value) {
   if (!value || typeof value !== 'string') return null;
@@ -320,30 +417,18 @@ function storagePathFromValue(value) {
 async function signedMediaUrl(value, expiresIn = 60 * 60) {
   if (!value) return null;
   const objectPath = storagePathFromValue(value);
-  if (!supabase || !objectPath) return /^https?:\/\//i.test(value) ? value : null;
-
-  const { data, error } = await supabase.storage.from(STORAGE_BUCKET).createSignedUrl(objectPath, expiresIn);
-  if (error) {
-    console.error('Could not create a signed media URL:', error.message);
-    return /^https?:\/\//i.test(value) ? value : null;
+  if (!supabase || !objectPath) {
+    console.error('Private media path is invalid or Supabase storage is unavailable.');
+    return null;
   }
-  return data?.signedUrl || null;
+  const { data, error } = await supabase.storage.from(STORAGE_BUCKET).createSignedUrl(objectPath, expiresIn);
+  if (error || !data?.signedUrl) {
+    console.error('Could not create a signed media URL:', error?.message || 'No signed URL returned.');
+    return null;
+  }
+  return data.signedUrl;
 }
 
-async function uploadToSupabase(file) {
-  if (!file) return null;
-  if (!supabase) throw new Error('Supabase storage is not configured.');
-
-  const fileExt = path.extname(file.originalname || '').toLowerCase();
-  const fileName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${fileExt}`;
-  const filePath = `${file.fieldname}/${fileName}`;
-  const { error } = await supabase.storage.from(STORAGE_BUCKET).upload(filePath, file.buffer, {
-    contentType: file.mimetype,
-    upsert: false
-  });
-  if (error) throw error;
-  return filePath;
-}
 
 async function toPublicWork(work) {
   return {
@@ -452,6 +537,38 @@ function requireApiAuth(req, res, next) {
   });
 }
 
+app.post('/api/media-upload/sign', requireApiAuth, async (req, res) => {
+  const field = String(req.body?.field || '');
+  const contentType = String(req.body?.contentType || '').toLowerCase();
+  const size = Number(req.body?.size);
+  const limit = MEDIA_LIMITS[field];
+  if (!limit || !MEDIA_TYPES[field]?.includes(contentType)) {
+    return res.status(415).json({ error: 'This file type is not supported for that artwork field.' });
+  }
+  if (!Number.isSafeInteger(size) || size <= 0 || size > limit) {
+    return res.status(413).json({ error: `This file is too large. The limit for ${field === 'video' ? 'videos' : 'this file'} is ${Math.round(limit / (1024 * 1024))} MB.` });
+  }
+  if (!supabase || !process.env.SUPABASE_URL) return res.status(503).json({ error: 'Secure media storage is not configured.' });
+  try {
+    const extension = MIME_EXTENSIONS[contentType] || 'bin';
+    const objectPath = `${req.artist.id}/${field}/${Date.now()}-${crypto.randomBytes(12).toString('hex')}.${extension}`;
+    const { data, error } = await supabase.storage.from(STORAGE_BUCKET).createSignedUploadUrl(objectPath, { upsert: false });
+    if (error || !data?.token) throw error || new Error('Supabase did not return an upload token.');
+    await query(
+      `INSERT INTO artist_media_uploads (path, artist_id, field, content_type, declared_size, expires_at)
+       VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '2 hours')`,
+      [objectPath, req.artist.id, field, contentType, size]
+    );
+    const projectUrl = new URL(process.env.SUPABASE_URL);
+    const endpointHost = projectUrl.hostname.replace('.supabase.co', '.storage.supabase.co');
+    const endpoint = `${projectUrl.protocol}//${endpointHost}/storage/v1/upload/resumable`;
+    res.set('Cache-Control', 'no-store').json({ path: objectPath, token: data.token, endpoint, bucket: STORAGE_BUCKET });
+  } catch (error) {
+    console.error('Could not prepare media upload:', error.message);
+    res.status(500).json({ error: 'Secure upload could not be prepared. Please try again.' });
+  }
+});
+
 function requireAdmin(req, res, next) {
   res.set('Cache-Control', 'no-store');
   const valid = isValidAdminSessionCookie(req.cookies.admin_logged_in);
@@ -534,7 +651,7 @@ app.post('/api/login', artistLoginLimiter, async (req, res) => {
       'INSERT INTO artist_login_tokens (token_hash, email, expires_at) VALUES ($1, $2, NOW() + INTERVAL \'20 minutes\')',
       [sha256(token), email]
     );
-    const link = `${appUrl(req)}/api/auth/verify?token=${encodeURIComponent(token)}`;
+    const link = `${appUrl(req)}/confirm-link.html?type=artist&token=${encodeURIComponent(token)}`;
 
     if (resend) {
       await resend.emails.send({
@@ -562,32 +679,32 @@ app.post('/api/login', artistLoginLimiter, async (req, res) => {
   }
 });
 
-app.get('/api/auth/verify', async (req, res) => {
+app.get('/api/auth/verify', (req, res) => {
   const token = typeof req.query.token === 'string' ? req.query.token : '';
-  if (!token) return res.redirect('/login.html?signin=invalid');
+  return res.redirect(`/confirm-link.html?type=artist&token=${encodeURIComponent(token)}`);
+});
 
+app.post('/api/auth/verify', async (req, res) => {
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(400).json({ error: 'This sign-in link is invalid.' });
   try {
-    const tokenResult = await query(
-      'SELECT email FROM artist_login_tokens WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1',
+    const consumed = await query(
+      'DELETE FROM artist_login_tokens WHERE token_hash = $1 AND expires_at > NOW() RETURNING email',
       [sha256(token)]
     );
-    if (!tokenResult.rows.length) return res.redirect('/login.html?signin=expired');
-
-    const email = tokenResult.rows[0].email;
-    await query('DELETE FROM artist_login_tokens WHERE token_hash = $1', [sha256(token)]);
-    const artistResult = await query('SELECT id FROM artists WHERE email = $1', [email]);
-    if (!artistResult.rows.length) return res.redirect('/login.html?signin=invalid');
-
+    if (!consumed.rows.length) return res.status(410).json({ error: 'This sign-in link has expired or has already been used. Request a fresh one.' });
+    const artistResult = await query('SELECT id FROM artists WHERE email = $1', [consumed.rows[0].email]);
+    if (!artistResult.rows.length) return res.status(404).json({ error: 'We could not find the artist studio for this link.' });
     const sessionToken = crypto.randomBytes(32).toString('hex');
     await query(
-      'INSERT INTO artist_sessions (token_hash, artist_id, expires_at) VALUES ($1, $2, NOW() + INTERVAL \'30 days\')',
+      `INSERT INTO artist_sessions (token_hash, artist_id, expires_at) VALUES ($1, $2, NOW() + INTERVAL '30 days')`,
       [sha256(sessionToken), artistResult.rows[0].id]
     );
     res.cookie('artist_session', sessionToken, secureCookieOptions(30 * 24 * 60 * 60 * 1000));
-    return res.redirect('/dashboard.html');
+    res.set('Cache-Control', 'no-store').json({ success: true, redirect: '/dashboard.html' });
   } catch (error) {
     console.error('Artist sign-in verification failed:', error.message);
-    return res.redirect('/login.html?signin=error');
+    res.status(500).json({ error: 'We could not complete your sign-in. Please try again.' });
   }
 });
 
@@ -619,9 +736,13 @@ app.post('/api/admin-logout', requireAdminApi, (req, res) => {
 
 app.get('/dashboard.html', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'public', 'dashboard.html')));
 app.get('/store.html', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'public', 'store.html')));
+app.get('/label-orders.html', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'public', 'label-orders.html')));
+app.get('/label-print.html', requireAuth, (req, res) => res.sendFile(path.join(__dirname, 'public', 'label-print.html')));
+app.get('/admin-tag-orders.html', requireAdmin, (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-tag-orders.html')));
+app.get('/admin-support.html', requireAdmin, (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-support.html')));
 app.get('/admin-dashboard.html', requireAdmin, (req, res) => res.sendFile(path.join(__dirname, 'public', 'admin-dashboard.html')));
 app.get('/', (req, res) => {
-  // Keep previously printed QR/NFC links working: older versions used /?id=... .
+  // Keep previously printed artwork links working: older versions used /?id=... .
   if (typeof req.query.id === 'string' && req.query.id.trim()) {
     return res.redirect(`/index.html?id=${encodeURIComponent(req.query.id.trim())}`);
   }
@@ -663,6 +784,31 @@ app.get('/api/works', async (req, res) => {
 });
 
 // A full artwork payload is only available after a verified payment or verified collection link.
+app.get('/api/works/:id/label-data', requireApiAuth, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT w.id, w.title, w.archived_at, a.name AS artist_name
+       FROM works w JOIN artists a ON a.id = w.artist_id
+       WHERE w.id = $1 AND w.artist_id = $2 LIMIT 1`,
+      [req.params.id, req.artist.id]
+    );
+    if (!result.rows.length) return res.status(404).json({ error: 'Artwork not found.' });
+    const work = result.rows[0];
+    const base = appUrl(req);
+    res.set('Cache-Control', 'no-store').json({
+      id: work.id,
+      title: work.title || 'Untitled artwork',
+      artist: work.artist_name || 'Independent artist',
+      archived: Boolean(work.archived_at),
+      url: `${base}/index.html?id=${encodeURIComponent(work.id)}`,
+      printableUrl: `${base}/label-print.html?id=${encodeURIComponent(work.id)}`
+    });
+  } catch (error) {
+    console.error('Could not load artwork label data:', error.message);
+    res.status(500).json({ error: 'The artwork QR could not be prepared.' });
+  }
+});
+
 app.get('/api/works/:id', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
@@ -812,27 +958,31 @@ app.get('/api/profile', requireApiAuth, async (req, res) => {
   });
 });
 
-app.post('/api/profile', requireApiAuth, upload.single('profileImage'), async (req, res) => {
+app.post('/api/profile', requireApiAuth, async (req, res) => {
   try {
-    let newProfilePath = req.artist.profile_image_url;
-    if (req.file) newProfilePath = await uploadToSupabase(req.file);
-    const result = await query(
-      `UPDATE artists SET name = $1, bio = $2, profile_image_url = $3
-       WHERE id = $4 RETURNING id, email, name, bio, profile_image_url`,
-      [req.body.name || req.artist.name, req.body.bio ?? req.artist.bio, newProfilePath, req.artist.id]
+    const existingResult = await query('SELECT profile_image_url FROM artists WHERE id = $1 LIMIT 1', [req.artist.id]);
+    if (!existingResult.rows.length) return res.status(404).json({ error: 'Artist profile not found.' });
+    let profileImagePath = existingResult.rows[0].profile_image_url;
+    if (req.body.profileImagePath) {
+      const accepted = await consumeArtistMediaPath(req.artist.id, 'profileImage', req.body.profileImagePath);
+      if (!accepted) return res.status(400).json({ error: 'This profile image upload has expired. Please upload it again.' });
+      profileImagePath = req.body.profileImagePath;
+    }
+    const name = String(req.body.name || req.artist.name || '').trim().slice(0, 255);
+    const bio = String(req.body.bio || '').trim().slice(0, 2000);
+    const updated = await query(
+      'UPDATE artists SET name = $1, bio = $2, profile_image_url = $3 WHERE id = $4 RETURNING id, name, bio, profile_image_url',
+      [name, bio, profileImagePath, req.artist.id]
     );
-    const updated = result.rows[0];
     res.json({
-      success: true,
-      id: updated.id,
-      email: updated.email,
-      name: updated.name,
-      bio: updated.bio,
-      profileImageUrl: await signedMediaUrl(updated.profile_image_url)
+      id: updated.rows[0].id,
+      name: updated.rows[0].name,
+      bio: updated.rows[0].bio,
+      profileImageUrl: await signedMediaUrl(updated.rows[0].profile_image_url)
     });
   } catch (error) {
-    console.error('Profile update failed:', error.message);
-    res.status(500).json({ error: 'Profile could not be updated.' });
+    console.error('Could not update artist profile:', error.message);
+    res.status(500).json({ error: 'Your profile could not be updated.' });
   }
 });
 
@@ -868,171 +1018,127 @@ app.get('/api/my-works', requireApiAuth, async (req, res) => {
   }
 });
 
-const uploadFields = upload.fields([
-  { name: 'audio', maxCount: 1 },
-  { name: 'sketches', maxCount: 3 },
-  { name: 'moodAudio', maxCount: 1 },
-  { name: 'video', maxCount: 1 },
-  { name: 'coverImage', maxCount: 1 }
-]);
-
-function parseSketchCaptionSlots(rawValue) {
-  try {
-    const parsed = typeof rawValue === 'string' ? JSON.parse(rawValue) : [];
-    if (!Array.isArray(parsed)) return ['', '', ''];
-    return Array.from({ length: 3 }, (_, index) => typeof parsed[index] === 'string' ? parsed[index].trim().slice(0, 280) : '');
-  } catch (_) {
-    return ['', '', ''];
-  }
+function normalizeWorkSketches(value) {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 3).map(item => ({
+    path: typeof item?.path === 'string' ? item.path : '',
+    caption: typeof item?.caption === 'string' ? item.caption.trim().slice(0, 280) : ''
+  }));
 }
 
-app.post('/api/works', requireApiAuth, uploadFields, async (req, res) => {
-  try {
-    const uploadedSketches = req.files?.sketches || [];
-    const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
-    const sketchUrls = [];
-    const sketchCaptions = [];
-    let uploadIndex = 0;
-
-    if (req.body.sketchPlan) {
-      let plan;
-      try { plan = JSON.parse(req.body.sketchPlan); } catch (_) { plan = null; }
-      if (!Array.isArray(plan) || plan.length !== 3) {
-        return res.status(400).json({ error: 'The process-image selection is invalid.' });
-      }
-      for (let slotIndex = 0; slotIndex < plan.length; slotIndex += 1) {
-        if (plan[slotIndex] === 'new') {
-          const file = uploadedSketches[uploadIndex++];
-          if (file) {
-            sketchUrls.push(await uploadToSupabase(file));
-            sketchCaptions.push(captionSlots[slotIndex]);
-          }
-        }
-      }
-      if (uploadIndex !== uploadedSketches.length) {
-        return res.status(400).json({ error: 'The process-image selection did not match the uploaded files.' });
-      }
-    } else {
-      for (let index = 0; index < uploadedSketches.length; index += 1) {
-        sketchUrls.push(await uploadToSupabase(uploadedSketches[index]));
-        sketchCaptions.push(captionSlots[index]);
-      }
+async function ensureNewMediaPaths(artistId, paths) {
+  const records = [];
+  for (const item of paths) {
+    if (!item?.path) continue;
+    const result = await query(
+      `SELECT path, field FROM artist_media_uploads
+       WHERE path = $1 AND artist_id = $2 AND consumed_at IS NULL AND expires_at > NOW()
+       LIMIT 1`,
+      [item.path, artistId]
+    );
+    if (!result.rows.length || result.rows[0].field !== item.field || !isArtistMediaPath(artistId, item.field, item.path)) {
+      throw Object.assign(new Error('One of your media uploads has expired. Please upload that file again.'), { status: 400 });
     }
+    records.push(item.path);
+  }
+  return records;
+}
 
+async function markMediaPathsConsumed(paths) {
+  if (!paths.length) return;
+  await query('UPDATE artist_media_uploads SET consumed_at = NOW() WHERE path = ANY($1::text[]) AND consumed_at IS NULL', [paths]);
+}
+
+app.post('/api/works', requireApiAuth, async (req, res) => {
+  try {
+    const title = String(req.body.title || '').trim().slice(0, 255);
+    if (!title) return res.status(400).json({ error: 'Artwork title is required.' });
+    const price = Math.max(1, Math.min(1000, Number.parseInt(req.body.price, 10) || 3));
+    const sketches = normalizeWorkSketches(req.body.sketches);
+    const newPaths = [];
+    const mediaFields = ['coverImagePath', 'audioPath', 'moodAudioPath', 'videoPath'];
+    const fieldMap = { coverImagePath: 'coverImage', audioPath: 'audio', moodAudioPath: 'moodAudio', videoPath: 'video' };
+    for (const key of mediaFields) {
+      if (req.body[key]) newPaths.push({ path: String(req.body[key]), field: fieldMap[key] });
+    }
+    sketches.forEach(item => {
+      if (item.path) newPaths.push({ path: item.path, field: 'sketches' });
+    });
+    if (!req.body.coverImagePath) return res.status(400).json({ error: 'Add a photo of the artwork before publishing.' });
+    const consumedPaths = await ensureNewMediaPaths(req.artist.id, newPaths);
+    const sketchPaths = sketches.filter(item => item.path).map(item => item.path);
+    const sketchCaptions = sketches.filter(item => item.path).map(item => item.caption);
     const newWork = {
-      id: Date.now().toString(),
-      artist_id: req.artist.id,
-      title: String(req.body.title || '').trim(),
-      medium: String(req.body.medium || '').trim(),
-      price: Math.max(1, Number.parseInt(req.body.price, 10) || 3),
+      id: Date.now().toString(), artist_id: req.artist.id, title,
+      medium: String(req.body.medium || '').trim().slice(0, 255), price,
       color: 'linear-gradient(45deg, #e8e4dc, #f5f3ef)',
-      audio_url: req.files?.audio?.[0] ? await uploadToSupabase(req.files.audio[0]) : null,
-      sketch_urls: sketchUrls,
-      sketch_captions: sketchCaptions,
-      mood_audio_url: req.files?.moodAudio?.[0] ? await uploadToSupabase(req.files.moodAudio[0]) : null,
-      video_url: req.files?.video?.[0] ? await uploadToSupabase(req.files.video[0]) : null,
-      cover_image_url: req.files?.coverImage?.[0] ? await uploadToSupabase(req.files.coverImage[0]) : null
+      audio_url: req.body.audioPath || null,
+      sketch_urls: sketchPaths, sketch_captions: sketchCaptions,
+      mood_audio_url: req.body.moodAudioPath || null,
+      video_url: req.body.videoPath || null,
+      cover_image_url: req.body.coverImagePath
     };
-
-    if (!newWork.title) return res.status(400).json({ error: 'Artwork title is required.' });
     await query(
       `INSERT INTO works (id, artist_id, title, medium, price, color, audio_url, sketch_urls, sketch_captions, mood_audio_url, video_url, cover_image_url)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [newWork.id, newWork.artist_id, newWork.title, newWork.medium, newWork.price, newWork.color, newWork.audio_url, newWork.sketch_urls, JSON.stringify(newWork.sketch_captions), newWork.mood_audio_url, newWork.video_url, newWork.cover_image_url]
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12)`,
+      [newWork.id, newWork.artist_id, newWork.title, newWork.medium, newWork.price, newWork.color,
+        newWork.audio_url, newWork.sketch_urls, JSON.stringify(newWork.sketch_captions),
+        newWork.mood_audio_url, newWork.video_url, newWork.cover_image_url]
     );
+    await markMediaPathsConsumed(consumedPaths);
     res.status(201).json(await toPrivateWork(newWork));
   } catch (error) {
     console.error('Artwork creation failed:', error.message);
-    res.status(500).json({ error: 'Artwork could not be published.' });
+    res.status(Number(error.status) || 500).json({ error: error.status ? error.message : 'Artwork could not be published.' });
   }
 });
 
-app.post('/api/works/:id/edit', requireApiAuth, uploadFields, async (req, res) => {
+app.post('/api/works/:id/edit', requireApiAuth, async (req, res) => {
   try {
     const result = await query('SELECT * FROM works WHERE id = $1 AND artist_id = $2 LIMIT 1', [req.params.id, req.artist.id]);
     if (!result.rows.length) return res.status(404).json({ error: 'Artwork not found.' });
     const work = result.rows[0];
-
-    let coverPath = work.cover_image_url;
-    let audioPath = work.audio_url;
-    let sketchPaths = Array.isArray(work.sketch_urls) ? work.sketch_urls : [];
-    let sketchCaptions = normalizeSketchCaptions(work.sketch_captions);
-    let moodPath = work.mood_audio_url;
-    let videoPath = work.video_url;
-
-    if (req.files?.coverImage?.[0]) coverPath = await uploadToSupabase(req.files.coverImage[0]);
-    if (req.files?.audio?.[0]) audioPath = await uploadToSupabase(req.files.audio[0]);
-    if (req.body.sketchPlan) {
-      let plan;
-      try { plan = JSON.parse(req.body.sketchPlan); } catch (_) { plan = null; }
-      if (!Array.isArray(plan) || plan.length !== 3) {
-        return res.status(400).json({ error: 'The process-image selection is invalid.' });
-      }
-      const uploaded = req.files?.sketches || [];
-      const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
-      let uploadedIndex = 0;
-      const existingPaths = new Set(sketchPaths.map(value => storagePathFromValue(value) || value).filter(Boolean));
-      sketchPaths = [];
-      sketchCaptions = [];
-      for (let slotIndex = 0; slotIndex < plan.length; slotIndex += 1) {
-        const item = plan[slotIndex];
-        if (item === 'new') {
-          const file = uploaded[uploadedIndex++];
-          if (file) {
-            sketchPaths.push(await uploadToSupabase(file));
-            sketchCaptions.push(captionSlots[slotIndex]);
-          }
-        } else if (typeof item === 'string' && item) {
-          const objectPath = storagePathFromValue(item) || item;
-          if (existingPaths.has(objectPath)) {
-            sketchPaths.push(objectPath);
-            sketchCaptions.push(captionSlots[slotIndex]);
-          }
-        }
-      }
-      if (uploadedIndex !== uploaded.length) {
-        return res.status(400).json({ error: 'The process-image selection did not match the uploaded files.' });
-      }
-    } else if (req.files?.sketches?.length) {
-      const captionSlots = parseSketchCaptionSlots(req.body.sketchCaptions);
-      sketchPaths = [];
-      sketchCaptions = [];
-      for (const [index, file] of req.files.sketches.slice(0, 3).entries()) {
-        sketchPaths.push(await uploadToSupabase(file));
-        sketchCaptions.push(captionSlots[index]);
-      }
+    const existingSketches = Array.isArray(work.sketch_urls) ? work.sketch_urls : [];
+    const existingCaptionSlots = normalizeSketchCaptions(work.sketch_captions);
+    const requestedSketches = Array.isArray(req.body.sketches) ? req.body.sketches : existingSketches.map((path, index) => ({ path, caption: existingCaptionSlots[index] || '' }));
+    const normalizedSketches = normalizeWorkSketches(requestedSketches);
+    const existingPaths = new Set([
+      work.cover_image_url, work.audio_url, work.mood_audio_url, work.video_url,
+      ...existingSketches
+    ].filter(Boolean).map(value => storagePathFromValue(value) || value));
+    const newPaths = [];
+    const fieldMap = { coverImagePath: 'coverImage', audioPath: 'audio', moodAudioPath: 'moodAudio', videoPath: 'video' };
+    for (const [key, field] of Object.entries(fieldMap)) {
+      const value = req.body[key];
+      if (value && !existingPaths.has(value)) newPaths.push({ path: String(value), field });
     }
-    sketchPaths = sketchPaths.slice(0, 3);
-    sketchCaptions = sketchPaths.map((_, index) => String(sketchCaptions[index] || '').trim().slice(0, 280));
-    if (req.files?.moodAudio?.[0]) moodPath = await uploadToSupabase(req.files.moodAudio[0]);
-    if (req.files?.video?.[0]) videoPath = await uploadToSupabase(req.files.video[0]);
-
+    for (const item of normalizedSketches) {
+      if (item.path && !existingPaths.has(item.path)) newPaths.push({ path: item.path, field: 'sketches' });
+    }
+    const consumedPaths = await ensureNewMediaPaths(req.artist.id, newPaths);
+    const coverPath = req.body.coverImagePath || work.cover_image_url;
+    const audioPath = req.body.audioPath || work.audio_url;
+    const moodPath = req.body.moodAudioPath || work.mood_audio_url;
+    const videoPath = req.body.videoPath || work.video_url;
+    const sketchPaths = normalizedSketches.filter(item => item.path).map(item => storagePathFromValue(item.path) || item.path);
+    const sketchCaptions = normalizedSketches.filter(item => item.path).map(item => item.caption);
     const updated = await query(
       `UPDATE works SET title = $1, medium = $2, price = $3, cover_image_url = $4,
        audio_url = $5, sketch_urls = $6, sketch_captions = $7::jsonb, mood_audio_url = $8, video_url = $9
        WHERE id = $10 AND artist_id = $11 RETURNING *`,
       [
-        String(req.body.title || work.title).trim(),
-        String(req.body.medium || work.medium).trim(),
-        Math.max(1, Number.parseInt(req.body.price, 10) || Number(work.price) || 3),
-        coverPath, audioPath, sketchPaths, JSON.stringify(sketchCaptions), moodPath, videoPath, req.params.id, req.artist.id
+        String(req.body.title || work.title).trim().slice(0, 255),
+        String(req.body.medium ?? work.medium ?? '').trim().slice(0, 255),
+        Math.max(1, Math.min(1000, Number.parseInt(req.body.price, 10) || Number(work.price) || 3)),
+        coverPath, audioPath, sketchPaths, JSON.stringify(sketchCaptions), moodPath, videoPath,
+        req.params.id, req.artist.id
       ]
     );
+    await markMediaPathsConsumed(consumedPaths);
     res.json({ success: true, work: await toPrivateWork(updated.rows[0]) });
   } catch (error) {
-    console.error('Artwork update failed:', {
-      message: error.message,
-      code: error.code || null,
-      detail: error.detail || null,
-      hint: error.hint || null,
-      schema: error.schema || null,
-      table: error.table || null,
-      column: error.column || null,
-      constraint: error.constraint || null,
-      statusCode: error.statusCode || null,
-      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined
-    });
-    res.status(500).json({ error: 'Artwork could not be updated. Your existing artwork has not been intentionally removed.' });
+    console.error('Artwork update failed:', { message: error.message, code: error.code || null, detail: error.detail || null, column: error.column || null });
+    res.status(Number(error.status) || 500).json({ error: error.status ? error.message : 'Artwork could not be updated. Your existing artwork has not been intentionally removed.' });
   }
 });
 
@@ -1066,7 +1172,7 @@ app.delete('/api/works/:id', requireApiAuth, (req, res) => {
 app.post('/api/checkout/:id', checkoutLimiter, async (req, res) => {
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   if (!isValidEmail(email)) return res.status(400).json({ error: 'Enter an email for your payment receipt.' });
-  if (!process.env.PAYSTACK_SECRET_KEY || !process.env.PAYSTACK_SECRET_KEY.startsWith('sk_')) {
+  if (!/^sk_(test|live)_/.test(process.env.PAYSTACK_SECRET_KEY || '')) {
     return res.status(503).json({ error: 'Secure checkout is not configured yet.' });
   }
 
@@ -1161,7 +1267,7 @@ async function verifyPaystackTransaction(reference, payment) {
     && String(transaction.metadata?.work_id || '') === String(payment.work_id)
     && transaction.currency === 'ZAR'
     && Number(transaction.amount) === Number(payment.amount_zar_cents);
-  return { valid: Boolean(valid), transaction };
+  return { valid: Boolean(valid), transaction, transactionStatus: String(transaction?.status || ''), providerOk: verifyResponse.ok && Boolean(verifyData.status) };
 }
 
 async function markPaymentAsPaid(reference, transaction) {
@@ -1188,6 +1294,46 @@ async function markPaymentAsPaid(reference, transaction) {
   }
 }
 
+async function verifyPaystackTagOrder(reference, order) {
+  if (!process.env.PAYSTACK_SECRET_KEY) throw new Error('Paystack is not configured.');
+  const response = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
+    headers: { Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`, Accept: 'application/json' },
+    signal: AbortSignal.timeout(15_000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  const transaction = payload?.data;
+  const valid = response.ok && payload.status && transaction?.status === 'success'
+    && transaction.reference === reference
+    && String(transaction.customer?.email || '').toLowerCase() === String(order.artist_email).toLowerCase()
+    && String(transaction.metadata?.order_type || '') === 'qr_label'
+    && String(transaction.metadata?.tag_order_id || '') === String(order.id)
+    && String(transaction.metadata?.work_id || '') === String(order.work_id)
+    && transaction.currency === 'ZAR'
+    && Number(transaction.amount) === Number(order.amount_zar_cents);
+  return { valid: Boolean(valid), transaction, transactionStatus: String(transaction?.status || ''), providerOk: response.ok && Boolean(payload.status) };
+}
+
+async function markTagOrderPaid(reference, transaction) {
+  const result = await query(
+    `UPDATE gesso_tag_orders
+     SET status = 'paid', paid_at = COALESCE(paid_at, NOW()),
+         processor_fee_zar_cents = COALESCE($1, processor_fee_zar_cents), updated_at = NOW()
+     WHERE payment_reference = $2 AND status IN ('pending', 'failed')
+     RETURNING id, artist_email, work_title, quantity, amount_zar_cents`,
+    [Number.isFinite(Number(transaction?.fees)) ? Number(transaction.fees) : null, reference]
+  );
+  if (result.rowCount && resend) {
+    const order = result.rows[0];
+    await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL || 'Gesso <onboarding@resend.dev>',
+      to: order.artist_email,
+      subject: 'Your Gesso artwork labels are ordered',
+      text: `Your order for ${order.quantity} printed label(s) for “${order.work_title}” has been paid and is in the Gesso fulfilment queue. Total: R${(Number(order.amount_zar_cents) / 100).toFixed(2)}. You can follow its progress in My label orders.`
+    }).catch(error => console.error('Could not send label order confirmation:', error.message));
+  }
+  return result.rows[0] || null;
+}
+
 // Paystack webhook: signed and idempotent, so a paid transaction is recorded even if the visitor closes checkout before returning.
 app.post('/api/paystack/webhook', async (req, res) => {
   const signatureIsValid = verifyPaystackWebhookSignature({
@@ -1199,34 +1345,42 @@ app.post('/api/paystack/webhook', async (req, res) => {
     apiSecret: process.env.PAYSTACK_SECRET_KEY || ''
   });
   if (!signatureIsValid) return res.sendStatus(401);
-
   const event = String(req.body?.event || '');
   const reference = String(req.body?.data?.reference || req.body?.data?.transaction_reference || '');
   if (!reference) return res.sendStatus(200);
 
   try {
     if (event === 'charge.failed') {
-      await query(
-        `UPDATE gesso_payments SET status = 'failed'
-         WHERE reference = $1 AND status = 'pending'`,
-        [reference]
-      );
+      await Promise.all([
+        query(`UPDATE gesso_payments SET status = 'failed' WHERE reference = $1 AND status = 'pending'`, [reference]),
+        query(`UPDATE gesso_tag_orders SET status = 'failed', updated_at = NOW() WHERE payment_reference = $1 AND status = 'pending'`, [reference])
+      ]);
+      return res.sendStatus(200);
+    }
+    if (event !== 'charge.success') return res.sendStatus(200);
+
+    const artworkResult = await query('SELECT * FROM gesso_payments WHERE reference = $1 LIMIT 1', [reference]);
+    if (artworkResult.rows.length) {
+      const verification = await verifyPaystackTransaction(reference, artworkResult.rows[0]);
+      if (!verification.valid) {
+        console.warn('Paystack charge.success did not match its Gesso artwork payment:', reference);
+        return res.sendStatus(200);
+      }
+      await markPaymentAsPaid(reference, verification.transaction);
       return res.sendStatus(200);
     }
 
-    if (event !== 'charge.success') return res.sendStatus(200);
-
-    const result = await query('SELECT * FROM gesso_payments WHERE reference = $1 LIMIT 1', [reference]);
-    if (!result.rows.length) {
+    const tagResult = await query('SELECT * FROM gesso_tag_orders WHERE payment_reference = $1 LIMIT 1', [reference]);
+    if (!tagResult.rows.length) {
       console.warn('Paystack sent a successful charge for an unknown Gesso reference:', reference);
       return res.sendStatus(200);
     }
-    const { valid, transaction } = await verifyPaystackTransaction(reference, result.rows[0]);
-    if (!valid) {
-      console.warn('Paystack charge.success did not match its Gesso payment record:', reference);
+    const tagVerification = await verifyPaystackTagOrder(reference, tagResult.rows[0]);
+    if (!tagVerification.valid) {
+      console.warn('Paystack charge.success did not match its Gesso label order:', reference);
       return res.sendStatus(200);
     }
-    await markPaymentAsPaid(reference, transaction);
+    await markTagOrderPaid(reference, tagVerification.transaction);
     return res.sendStatus(200);
   } catch (error) {
     console.error('Paystack webhook processing failed:', error.message);
@@ -1242,12 +1396,9 @@ function queryStringValues(value) {
 }
 
 app.get('/api/paystack/callback', async (req, res) => {
-  // Paystack normally sends `reference`; accept `trxref` as a compatibility
-  // fallback and tolerate duplicate query keys from older checkout sessions.
   const references = queryStringValues(req.query.reference);
   const trxrefs = queryStringValues(req.query.trxref);
   const reference = references.at(-1) || trxrefs.at(-1) || '';
-
   if (!reference) {
     console.warn('Paystack callback arrived without a transaction reference. Query keys:', Object.keys(req.query));
     return res.redirect('/?payment=missing-reference');
@@ -1255,24 +1406,42 @@ app.get('/api/paystack/callback', async (req, res) => {
 
   try {
     const paymentResult = await query('SELECT * FROM gesso_payments WHERE reference = $1 LIMIT 1', [reference]);
-    if (!paymentResult.rows.length) return res.redirect('/?payment=not-found');
-    const payment = paymentResult.rows[0];
-    const { valid, transaction } = await verifyPaystackTransaction(reference, payment);
-
-    if (!valid) {
-      await query('UPDATE gesso_payments SET status = $1 WHERE reference = $2 AND status = $3', ['failed', reference, 'pending']);
-      return res.redirect(`/index.html?id=${encodeURIComponent(payment.work_id)}&payment=failed`);
+    if (paymentResult.rows.length) {
+      const payment = paymentResult.rows[0];
+      const verification = await verifyPaystackTransaction(reference, payment);
+      if (!verification.valid) {
+        if (verification.transactionStatus === 'failed') {
+          await query("UPDATE gesso_payments SET status = 'failed' WHERE reference = $1 AND status = 'pending'", [reference]);
+          return res.redirect(`/index.html?id=${encodeURIComponent(payment.work_id)}&payment=failed`);
+        }
+        return res.redirect(`/index.html?id=${encodeURIComponent(payment.work_id)}&payment=processing`);
+      }
+      await markPaymentAsPaid(reference, verification.transaction);
+      const accessToken = crypto.randomBytes(32).toString('hex');
+      await query(
+        `INSERT INTO collector_access (token_hash, work_id, payment_reference, expires_at)
+         VALUES ($1, $2, $3, NOW() + INTERVAL '365 days')`,
+        [sha256(accessToken), payment.work_id, reference]
+      );
+      res.cookie(`gesso_art_${payment.work_id}`, accessToken, secureCookieOptions(365 * 24 * 60 * 60 * 1000));
+      return res.redirect(`/art.html?id=${encodeURIComponent(payment.work_id)}&owned=true`);
     }
 
-    await markPaymentAsPaid(reference, transaction);
-    const accessToken = crypto.randomBytes(32).toString('hex');
-    await query(
-      `INSERT INTO collector_access (token_hash, work_id, payment_reference, expires_at)
-       VALUES ($1, $2, $3, NOW() + INTERVAL '365 days')`,
-      [sha256(accessToken), payment.work_id, reference]
-    );
-    res.cookie(`gesso_art_${payment.work_id}`, accessToken, secureCookieOptions(365 * 24 * 60 * 60 * 1000));
-    return res.redirect(`/art.html?id=${encodeURIComponent(payment.work_id)}&owned=true`);
+    const orderResult = await query('SELECT * FROM gesso_tag_orders WHERE payment_reference = $1 LIMIT 1', [reference]);
+    if (orderResult.rows.length) {
+      const order = orderResult.rows[0];
+      const verification = await verifyPaystackTagOrder(reference, order);
+      if (!verification.valid) {
+        if (verification.transactionStatus === 'failed') {
+          await query("UPDATE gesso_tag_orders SET status = 'failed', updated_at = NOW() WHERE id = $1 AND status = 'pending'", [order.id]);
+          return res.redirect('/label-orders.html?payment=failed');
+        }
+        return res.redirect('/label-orders.html?payment=processing');
+      }
+      await markTagOrderPaid(reference, verification.transaction);
+      return res.redirect(`/label-orders.html?order=${encodeURIComponent(order.id)}&payment=success`);
+    }
+    return res.redirect('/?payment=not-found');
   } catch (error) {
     console.error('Paystack verification failed:', error.message);
     return res.redirect('/?payment=verification-error');
@@ -1308,17 +1477,20 @@ app.post('/api/collector/preferences', collectorPreferencesLimiter, async (req, 
     const verifiedSet = new Set(verifiedIds);
     const validId = id => /^[a-zA-Z0-9_-]{1,80}$/.test(String(id)) && verifiedSet.has(String(id));
 
-    const rawFavouriteIds = Array.isArray(req.body.favouriteIds) ? req.body.favouriteIds : [];
+    const hasFavouriteIds = Array.isArray(req.body.favouriteIds);
+    const rawFavouriteIds = hasFavouriteIds ? req.body.favouriteIds : [];
     const favouriteIds = [...new Set(rawFavouriteIds.map(String).filter(validId))].slice(0, 100);
 
-    const rawNotes = req.body.notes && typeof req.body.notes === 'object' && !Array.isArray(req.body.notes) ? req.body.notes : {};
+    const hasNotes = req.body.notes && typeof req.body.notes === 'object' && !Array.isArray(req.body.notes);
+    const rawNotes = hasNotes ? req.body.notes : {};
     const notes = Object.fromEntries(Object.entries(rawNotes).slice(0, 100).flatMap(([id, value]) => {
       if (!validId(id) || typeof value !== 'string') return [];
       const note = value.trim().slice(0, 500);
       return note ? [[String(id), note]] : [];
     }));
 
-    const rawTrailMemories = req.body.trailMemories && typeof req.body.trailMemories === 'object' && !Array.isArray(req.body.trailMemories) ? req.body.trailMemories : {};
+    const hasTrailMemories = req.body.trailMemories && typeof req.body.trailMemories === 'object' && !Array.isArray(req.body.trailMemories);
+    const rawTrailMemories = hasTrailMemories ? req.body.trailMemories : {};
     const trailMemories = Object.fromEntries(Object.entries(rawTrailMemories).slice(0, 100).flatMap(([id, value]) => {
       if (!validId(id) || !value || typeof value !== 'object' || Array.isArray(value)) return [];
       const place = typeof value.place === 'string' ? value.place.trim().slice(0, 120) : '';
@@ -1332,18 +1504,23 @@ app.post('/api/collector/preferences', collectorPreferencesLimiter, async (req, 
     );
     const existing = existingResult.rows[0] || {};
     const existingFavourites = (existing.favourite_ids || []).map(String);
-    const mergedFavourites = [
-      ...existingFavourites.filter(id => !verifiedSet.has(id)),
-      ...favouriteIds
-    ];
+    const mergedFavourites = hasFavouriteIds
+      ? [...existingFavourites.filter(id => !verifiedSet.has(id)), ...favouriteIds]
+      : existingFavourites;
     const mergedNotes = { ...(existing.notes || {}) };
     const mergedTrailMemories = { ...(existing.trail_memories || {}) };
 
-    for (const id of verifiedSet) {
-      if (Object.prototype.hasOwnProperty.call(notes, id)) mergedNotes[id] = notes[id];
-      else delete mergedNotes[id];
-      if (Object.prototype.hasOwnProperty.call(trailMemories, id)) mergedTrailMemories[id] = trailMemories[id];
-      else delete mergedTrailMemories[id];
+    if (hasNotes) {
+      for (const id of verifiedSet) {
+        if (Object.prototype.hasOwnProperty.call(notes, id)) mergedNotes[id] = notes[id];
+        else delete mergedNotes[id];
+      }
+    }
+    if (hasTrailMemories) {
+      for (const id of verifiedSet) {
+        if (Object.prototype.hasOwnProperty.call(trailMemories, id)) mergedTrailMemories[id] = trailMemories[id];
+        else delete mergedTrailMemories[id];
+      }
     }
 
     await query(
@@ -1365,14 +1542,17 @@ app.post('/api/collector/preferences', collectorPreferencesLimiter, async (req, 
 app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const unlockedIds = Array.isArray(req.body.unlockedIds) ? [...new Set(req.body.unlockedIds.map(String))].slice(0, 100) : [];
-  const favouriteIds = Array.isArray(req.body.favouriteIds) ? [...new Set(req.body.favouriteIds.map(String))].slice(0, 100) : [];
-  const rawNotes = req.body.notes && typeof req.body.notes === 'object' && !Array.isArray(req.body.notes) ? req.body.notes : {};
+  const hasFavouriteIds = Array.isArray(req.body.favouriteIds);
+  const favouriteIds = hasFavouriteIds ? [...new Set(req.body.favouriteIds.map(String))].slice(0, 100) : [];
+  const hasNotes = req.body.notes && typeof req.body.notes === 'object' && !Array.isArray(req.body.notes);
+  const rawNotes = hasNotes ? req.body.notes : {};
   const notes = Object.fromEntries(Object.entries(rawNotes).slice(0, 100).flatMap(([id, value]) => {
     if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(String(id))) return [];
     const note = value.trim().slice(0, 500);
     return note ? [[String(id), note]] : [];
   }));
-  const rawTrailMemories = req.body.trailMemories && typeof req.body.trailMemories === 'object' && !Array.isArray(req.body.trailMemories) ? req.body.trailMemories : {};
+  const hasTrailMemories = req.body.trailMemories && typeof req.body.trailMemories === 'object' && !Array.isArray(req.body.trailMemories);
+  const rawTrailMemories = hasTrailMemories ? req.body.trailMemories : {};
   const trailMemories = Object.fromEntries(Object.entries(rawTrailMemories).slice(0, 100).flatMap(([id, value]) => {
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(String(id)) || !value || typeof value !== 'object' || Array.isArray(value)) return [];
     const place = typeof value.place === 'string' ? value.place.trim().slice(0, 120) : '';
@@ -1400,19 +1580,25 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
     // Replace the saved preferences for artworks verified in this browser, while
     // preserving preferences belonging to other already-saved artworks.
     const verifiedSet = new Set(verifiedIds.map(String));
-    const mergedFavourites = [
-      ...existingFavourites.filter(id => !verifiedSet.has(id)),
-      ...favouriteIds.map(String).filter(id => verifiedSet.has(id) && mergedIds.includes(id))
-    ];
+    const mergedFavourites = hasFavouriteIds
+      ? [
+          ...existingFavourites.filter(id => !verifiedSet.has(id)),
+          ...favouriteIds.map(String).filter(id => verifiedSet.has(id) && mergedIds.includes(id))
+        ]
+      : existingFavourites;
     const mergedNotes = { ...existingNotes };
-    for (const id of verifiedSet) {
-      if (Object.prototype.hasOwnProperty.call(notes, id)) mergedNotes[id] = notes[id];
-      else delete mergedNotes[id];
-    }
     const mergedTrailMemories = { ...existingTrailMemories };
-    for (const id of verifiedSet) {
-      if (Object.prototype.hasOwnProperty.call(trailMemories, id)) mergedTrailMemories[id] = trailMemories[id];
-      else delete mergedTrailMemories[id];
+    if (hasNotes) {
+      for (const id of verifiedSet) {
+        if (Object.prototype.hasOwnProperty.call(notes, id)) mergedNotes[id] = notes[id];
+        else delete mergedNotes[id];
+      }
+    }
+    if (hasTrailMemories) {
+      for (const id of verifiedSet) {
+        if (Object.prototype.hasOwnProperty.call(trailMemories, id)) mergedTrailMemories[id] = trailMemories[id];
+        else delete mergedTrailMemories[id];
+      }
     }
 
     await query(
@@ -1431,7 +1617,7 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
       'INSERT INTO collector_magic_links (token_hash, email, expires_at) VALUES ($1, $2, NOW() + INTERVAL \'7 days\')',
       [sha256(token), email]
     );
-    const magicLink = `${appUrl(req)}/collection.html?token=${encodeURIComponent(token)}`;
+    const magicLink = `${appUrl(req)}/confirm-link.html?type=collection&token=${encodeURIComponent(token)}`;
 
     if (resend) {
       await resend.emails.send({
@@ -1453,41 +1639,32 @@ app.post('/api/save-collection', collectionSaveLimiter, async (req, res) => {
   }
 });
 
-app.get('/api/recover-collection', async (req, res) => {
+app.get('/api/recover-collection', (req, res) => {
   const token = typeof req.query.token === 'string' ? req.query.token : '';
-  if (!token) return res.status(400).json({ error: 'A private collection link is required.' });
+  return res.redirect(`/confirm-link.html?type=collection&token=${encodeURIComponent(token)}`);
+});
 
+app.post('/api/recover-collection', async (req, res) => {
+  const token = typeof req.body?.token === 'string' ? req.body.token : '';
+  if (!/^[a-f0-9]{64}$/i.test(token)) return res.status(400).json({ error: 'A valid private collection link is required.' });
   try {
     const linkResult = await query(
-      `SELECT email FROM collector_magic_links
-       WHERE token_hash = $1 AND expires_at > NOW() LIMIT 1`,
+      `DELETE FROM collector_magic_links
+       WHERE token_hash = $1 AND expires_at > NOW()
+       RETURNING email`,
       [sha256(token)]
     );
-    if (!linkResult.rows.length) return res.status(410).json({ error: 'This collection link has expired. Request a fresh one.' });
-
+    if (!linkResult.rows.length) return res.status(410).json({ error: 'This collection link has expired or has already been used. Request a fresh one.' });
     const email = linkResult.rows[0].email;
-    await query('DELETE FROM collector_magic_links WHERE token_hash = $1', [sha256(token)]);
-    const collectorResult = await query(
-      'SELECT unlocked_ids, favourite_ids, notes, trail_memories FROM collectors WHERE email = $1 LIMIT 1',
-      [email]
-    );
+    const collectorResult = await query('SELECT 1 FROM collectors WHERE email = $1 LIMIT 1', [email]);
     if (!collectorResult.rows.length) return res.status(404).json({ error: 'No saved collection was found.' });
-
     const sessionToken = crypto.randomBytes(32).toString('hex');
     await query(
-      'INSERT INTO collector_sessions (token_hash, email, expires_at) VALUES ($1, $2, NOW() + INTERVAL \'30 days\')',
+      `INSERT INTO collector_sessions (token_hash, email, expires_at) VALUES ($1, $2, NOW() + INTERVAL '30 days')`,
       [sha256(sessionToken), email]
     );
     res.cookie('gesso_collector_session', sessionToken, secureCookieOptions(30 * 24 * 60 * 60 * 1000));
-    res.set('Cache-Control', 'no-store');
-    res.json({
-      success: true,
-      email,
-      unlockedIds: collectorResult.rows[0].unlocked_ids || [],
-      favouriteIds: collectorResult.rows[0].favourite_ids || [],
-      notes: collectorResult.rows[0].notes || {},
-      trailMemories: collectorResult.rows[0].trail_memories || {}
-    });
+    res.set('Cache-Control', 'no-store').json({ success: true, redirect: '/collection.html' });
   } catch (error) {
     console.error('Could not recover collection:', error.message);
     res.status(500).json({ error: 'Your collection could not be recovered just now.' });
@@ -1528,74 +1705,323 @@ app.get('/api/collector/session', async (req, res) => {
   }
 });
 
-app.post('/api/report/:id', (req, res) => {
-  console.log(`ARTWORK REPORT: ${req.params.id}; reason: ${String(req.body.reason || 'not provided').slice(0, 500)}`);
-  res.json({ success: true });
+app.post('/api/report/:id', contentReportLimiter, async (req, res) => {
+  const reason = String(req.body?.reason || '').trim().slice(0, 80);
+  const details = String(req.body?.details || '').trim().slice(0, 1000);
+  const reporterEmail = String(req.body?.email || '').trim().toLowerCase();
+  if (!['copyright', 'inappropriate', 'misleading', 'other'].includes(reason)) {
+    return res.status(400).json({ error: 'Choose a valid reason for reporting this artwork.' });
+  }
+  if (reporterEmail && !isValidEmail(reporterEmail)) return res.status(400).json({ error: 'Enter a valid email address or leave it blank.' });
+  try {
+    const work = await query('SELECT id FROM works WHERE id = $1 LIMIT 1', [req.params.id]);
+    if (!work.rows.length) return res.status(404).json({ error: 'Artwork not found.' });
+    await query(
+      'INSERT INTO content_reports (work_id, reason, details, reporter_email) VALUES ($1, $2, $3, $4)',
+      [req.params.id, reason, details || null, reporterEmail || null]
+    );
+    res.status(201).json({ success: true, message: 'Thank you. Your report has been sent to the Gesso team for review.' });
+  } catch (error) {
+    console.error('Could not save content report:', error.message);
+    res.status(500).json({ error: 'Your report could not be submitted. Please contact Gesso support.' });
+  }
 });
 
-app.post('/api/order-tags', requireApiAuth, (req, res) => {
-  console.log(`Tag order request from artist ${req.artist.id}: ${String(req.body.quantity || '')} packs`);
-  res.status(501).json({ error: 'Tag ordering is not connected to fulfilment yet. No order or payment was placed.' });
+app.post('/api/support', supportMessageLimiter, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const topic = String(req.body?.topic || '').trim().slice(0, 80);
+  const message = String(req.body?.message || '').trim().slice(0, 3000);
+  const reference = String(req.body?.reference || '').trim().slice(0, 120);
+  if (!isValidEmail(email) || !topic || message.length < 10) {
+    return res.status(400).json({ error: 'Enter a valid email, choose a topic and include a little more detail.' });
+  }
+  try {
+    const inserted = await query(
+      'INSERT INTO support_messages (email, topic, message, reference) VALUES ($1, $2, $3, $4) RETURNING id',
+      [email, topic, message, reference || null]
+    );
+    if (resend && SUPPORT_EMAIL) {
+      await resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'Gesso <onboarding@resend.dev>',
+        to: SUPPORT_EMAIL,
+        replyTo: email,
+        subject: `Gesso support · ${topic}`,
+        text: `From: ${email}\nReference: ${reference || 'Not supplied'}\n\n${message}`
+      }).catch(error => console.error('Support ticket saved, but notification email failed:', error.message));
+    }
+    res.status(201).json({ success: true, ticket: `G-${inserted.rows[0].id}`, message: 'Your message has reached the Gesso team.' });
+  } catch (error) {
+    console.error('Could not save support message:', error.message);
+    res.status(500).json({ error: 'Your message could not be sent. Please try again.' });
+  }
 });
 
-function csvCell(value) {
-  let text = value === null || value === undefined ? '' : String(value);
-  if (/^[\u0000-\u0020]*[=+@\-]/.test(text)) text = `'${text}`;
-  return `"${text.replace(/"/g, '""')}"`;
+function tagOrderPublic(row) {
+  return {
+    id: row.id,
+    paymentReference: row.payment_reference,
+    workId: row.work_id,
+    workTitle: row.work_title,
+    quantity: Number(row.quantity),
+    unitPriceZar: Number(row.unit_price_zar_cents) / 100,
+    deliveryZar: Number(row.delivery_zar_cents) / 100,
+    totalZar: Number(row.amount_zar_cents) / 100,
+    processorFeeZar: row.processor_fee_zar_cents === null ? null : Number(row.processor_fee_zar_cents) / 100,
+    status: row.status,
+    recipientName: row.recipient_name,
+    phone: row.phone,
+    addressLine1: row.address_line1,
+    addressLine2: row.address_line2,
+    suburb: row.suburb,
+    city: row.city,
+    province: row.province,
+    postalCode: row.postal_code,
+    deliveryNotes: row.delivery_notes,
+    trackingNumber: row.tracking_number,
+    courierNote: row.courier_note,
+    createdAt: row.created_at,
+    paidAt: row.paid_at,
+    dispatchedAt: row.dispatched_at,
+    deliveredAt: row.delivered_at,
+    artistName: row.artist_name || null,
+    artistEmail: row.artist_email || null
+  };
 }
 
-app.get('/api/admin-reconciliation.csv', requireAdminApi, async (req, res) => {
+app.get('/api/tag-orders/config', requireApiAuth, (req, res) => {
+  const pricing = configuredTagPricing();
+  res.set('Cache-Control', 'no-store').json({
+    canOrder: Boolean(pricing && /^sk_(test|live)_/.test(process.env.PAYSTACK_SECRET_KEY || '')),
+    unitPriceZar: pricing ? pricing.unitPriceZarCents / 100 : null,
+    deliveryZar: pricing ? pricing.deliveryZarCents / 100 : 0,
+    maxQuantity: 50,
+    currency: 'ZAR'
+  });
+});
+
+app.post('/api/tag-orders', requireApiAuth, checkoutLimiter, async (req, res) => {
+  const pricing = configuredTagPricing();
+  if (!pricing) return res.status(503).json({ error: 'Printed label pricing has not been configured yet. Your artwork QR is ready to download and print yourself.' });
+  if (!/^sk_(test|live)_/.test(process.env.PAYSTACK_SECRET_KEY || '')) {
+    return res.status(503).json({ error: 'Secure label checkout is not configured yet.' });
+  }
+  const workId = String(req.body?.workId || '').trim();
+  const quantity = Number(req.body?.quantity);
+  const recipientName = String(req.body?.recipientName || '').trim().slice(0, 160);
+  const phone = String(req.body?.phone || '').trim().slice(0, 40);
+  const addressLine1 = String(req.body?.addressLine1 || '').trim().slice(0, 200);
+  const addressLine2 = String(req.body?.addressLine2 || '').trim().slice(0, 200);
+  const suburb = String(req.body?.suburb || '').trim().slice(0, 120);
+  const city = String(req.body?.city || '').trim().slice(0, 120);
+  const province = String(req.body?.province || '').trim().slice(0, 120);
+  const postalCode = String(req.body?.postalCode || '').trim().slice(0, 20);
+  const deliveryNotes = String(req.body?.deliveryNotes || '').trim().slice(0, 500);
+  if (!workId || !Number.isInteger(quantity) || quantity < 1 || quantity > 50) {
+    return res.status(400).json({ error: 'Choose between 1 and 50 labels for this artwork.' });
+  }
+  if (!recipientName || !phone || !addressLine1 || !city || !province || !postalCode) {
+    return res.status(400).json({ error: 'Complete the delivery details so we know where to bring your labels.' });
+  }
+
   try {
-    const result = await query(
-      `SELECT p.reference, p.paid_at, p.amount_zar_cents, p.processor_fee_zar_cents,
-              COALESCE(w.title, 'Artwork no longer available') AS work_title,
-              COALESCE(a.name, 'Independent artist') AS artist_name
-       FROM gesso_payments p
-       LEFT JOIN works w ON w.id = p.work_id
-       LEFT JOIN artists a ON a.id = p.artist_id
-       WHERE p.status = 'paid'
-       ORDER BY p.paid_at ASC, p.reference ASC`
+    const workResult = await query(
+      `SELECT w.id, w.title, w.archived_at, a.email AS artist_email
+       FROM works w JOIN artists a ON a.id = w.artist_id
+       WHERE w.id = $1 AND w.artist_id = $2 LIMIT 1`,
+      [workId, req.artist.id]
+    );
+    if (!workResult.rows.length) return res.status(404).json({ error: 'That artwork could not be found in your studio.' });
+    const work = workResult.rows[0];
+    if (work.archived_at) return res.status(409).json({ error: 'Restore this artwork before ordering labels for it.' });
+
+    let amountZarCents;
+    try {
+      amountZarCents = calculateTagOrderTotal({
+        unitPriceZarCents: pricing.unitPriceZarCents,
+        deliveryZarCents: pricing.deliveryZarCents,
+        quantity
+      });
+    } catch (pricingError) {
+      return res.status(400).json({ error: pricingError.message });
+    }
+    const orderId = `gesso_label_${Date.now()}_${crypto.randomBytes(5).toString('hex')}`;
+    const reference = `${orderId}_pay`;
+    await query(
+      `INSERT INTO gesso_tag_orders (
+         id, payment_reference, artist_id, work_id, work_title, quantity,
+         unit_price_zar_cents, delivery_zar_cents, amount_zar_cents, artist_email,
+         recipient_name, phone, address_line1, address_line2, suburb, city,
+         province, postal_code, delivery_notes, status
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,'pending')`,
+      [orderId, reference, req.artist.id, work.id, work.title || 'Untitled artwork', quantity,
+        pricing.unitPriceZarCents, pricing.deliveryZarCents, amountZarCents, work.artist_email,
+        recipientName, phone, addressLine1, addressLine2 || null, suburb || null, city,
+        province, postalCode, deliveryNotes || null]
     );
 
-    const headers = [
-      'Payment reference',
-      'Recorded paid at (UTC)',
-      'Artwork',
-      'Artist',
-      'Gross paid (ZAR)',
-      'Processor fee (ZAR)',
-      'Artist share 85% before fees (ZAR)',
-      'Gesso share 15% before fees (ZAR)'
-    ];
-    const lines = [headers.map(csvCell).join(',')];
-    for (const payment of result.rows) {
-      const grossCents = Math.max(0, Number(payment.amount_zar_cents) || 0);
-      const artistShareCents = Math.floor((grossCents * 85 + 50) / 100);
-      const gessoShareCents = grossCents - artistShareCents;
-      const feeCents = payment.processor_fee_zar_cents === null ? '' : (Number(payment.processor_fee_zar_cents) / 100).toFixed(2);
-      lines.push([
-        payment.reference,
-        payment.paid_at ? new Date(payment.paid_at).toISOString() : '',
-        payment.work_title,
-        payment.artist_name,
-        (grossCents / 100).toFixed(2),
-        feeCents,
-        (artistShareCents / 100).toFixed(2),
-        (gessoShareCents / 100).toFixed(2)
-      ].map(csvCell).join(','));
-    }
-
-    const dateStamp = new Date().toISOString().slice(0, 10);
-    res.set({
-      'Content-Type': 'text/csv; charset=utf-8',
-      'Content-Disposition': `attachment; filename="gesso-paid-ledger-${dateStamp}.csv"`,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff'
+    const providerResponse = await fetch('https://api.paystack.co/transaction/initialize', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.PAYSTACK_SECRET_KEY}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({
+        reference,
+        email: work.artist_email,
+        amount: amountZarCents,
+        currency: 'ZAR',
+        callback_url: `${appUrl(req)}/api/paystack/callback`,
+        metadata: {
+          platform: 'gesso',
+          order_type: 'qr_label',
+          tag_order_id: orderId,
+          work_id: work.id,
+          quantity
+        }
+      })
     });
-    res.send(`\uFEFF${lines.join('\r\n')}`);
+    const providerData = await providerResponse.json().catch(() => ({}));
+    if (!providerResponse.ok || !providerData.status || !providerData.data?.authorization_url) {
+      await query("UPDATE gesso_tag_orders SET status = 'failed', updated_at = NOW() WHERE id = $1", [orderId]);
+      return res.status(502).json({ error: providerData.message || 'The label order payment could not be started.' });
+    }
+    res.set('Cache-Control', 'no-store').json({
+      success: true,
+      orderId,
+      checkoutUrl: providerData.data.authorization_url,
+      totalZar: (amountZarCents / 100).toFixed(2)
+    });
   } catch (error) {
-    console.error('Could not export payment reconciliation:', error.message);
-    res.status(500).json({ error: 'The paid payment ledger could not be exported.' });
+    console.error('Could not create QR label order:', error.message);
+    res.status(500).json({ error: 'Your label order could not be created. Please try again.' });
+  }
+});
+
+app.get('/api/tag-orders', requireApiAuth, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT * FROM gesso_tag_orders WHERE artist_id = $1 ORDER BY created_at DESC`,
+      [req.artist.id]
+    );
+    res.set('Cache-Control', 'no-store').json(result.rows.map(tagOrderPublic));
+  } catch (error) {
+    console.error('Could not load artist label orders:', error.message);
+    res.status(500).json({ error: 'Your label orders could not be loaded.' });
+  }
+});
+
+app.get('/api/admin/tag-orders', requireAdminApi, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT o.*, a.name AS artist_name
+       FROM gesso_tag_orders o
+       LEFT JOIN artists a ON a.id = o.artist_id
+       ORDER BY o.created_at DESC LIMIT 250`
+    );
+    res.set('Cache-Control', 'no-store').json(result.rows.map(tagOrderPublic));
+  } catch (error) {
+    console.error('Could not load admin label orders:', error.message);
+    res.status(500).json({ error: 'Label orders could not be loaded.' });
+  }
+});
+
+app.patch('/api/admin/tag-orders/:id', requireAdminApi, async (req, res) => {
+  const status = String(req.body?.status || '');
+  const allowed = ['preparing', 'dispatched', 'delivered'];
+  if (!allowed.includes(status)) return res.status(400).json({ error: 'Choose a valid fulfilment status.' });
+  const trackingNumber = String(req.body?.trackingNumber || '').trim().slice(0, 120);
+  const courierNote = String(req.body?.courierNote || '').trim().slice(0, 160);
+  try {
+    const current = await query('SELECT * FROM gesso_tag_orders WHERE id = $1 LIMIT 1', [req.params.id]);
+    if (!current.rows.length) return res.status(404).json({ error: 'Label order not found.' });
+    const order = current.rows[0];
+    const transitions = { paid: ['preparing'], preparing: ['dispatched'], dispatched: ['delivered'], delivered: [] };
+    if (!(transitions[order.status] || []).includes(status)) {
+      return res.status(409).json({ error: `This order cannot move from ${order.status} to ${status}.` });
+    }
+    const updated = await query(
+      `UPDATE gesso_tag_orders SET status = $2, tracking_number = COALESCE(NULLIF($3, ''), tracking_number),
+       courier_note = COALESCE(NULLIF($4, ''), courier_note),
+       dispatched_at = CASE WHEN $2 = 'dispatched' THEN NOW() ELSE dispatched_at END,
+       delivered_at = CASE WHEN $2 = 'delivered' THEN NOW() ELSE delivered_at END,
+       updated_at = NOW()
+       WHERE id = $1 RETURNING *`,
+      [req.params.id, status, trackingNumber, courierNote]
+    );
+    if (resend && updated.rows[0].artist_email && ['dispatched', 'delivered'].includes(status)) {
+      const message = status === 'dispatched'
+        ? `Your Gesso labels for “${order.work_title}” have been dispatched.${trackingNumber ? ` Tracking: ${trackingNumber}.` : ''} ${courierNote}`
+        : `Your Gesso labels for “${order.work_title}” have been marked as delivered. We hope they look beautiful beside your work.`;
+      await resend.emails.send({
+        from: process.env.RESEND_FROM_EMAIL || 'Gesso <onboarding@resend.dev>',
+        to: order.artist_email,
+        subject: status === 'dispatched' ? 'Your Gesso labels are on their way' : 'Your Gesso labels have arrived',
+        text: message
+      }).catch(error => console.error('Label order status saved, but artist email notification failed:', error.message));
+    }
+    res.set('Cache-Control', 'no-store').json({ success: true, order: tagOrderPublic(updated.rows[0]) });
+  } catch (error) {
+    console.error('Could not update label order:', error.message);
+    res.status(500).json({ error: 'The label order could not be updated.' });
+  }
+});
+
+app.get('/api/admin/reports', requireAdminApi, async (req, res) => {
+  try {
+    const result = await query(
+      `SELECT r.*, w.title AS work_title FROM content_reports r
+       LEFT JOIN works w ON w.id = r.work_id ORDER BY r.created_at DESC LIMIT 200`
+    );
+    res.set('Cache-Control', 'no-store').json(result.rows);
+  } catch (error) {
+    console.error('Could not load content reports:', error.message);
+    res.status(500).json({ error: 'Content reports could not be loaded.' });
+  }
+});
+
+app.patch('/api/admin/reports/:id', requireAdminApi, async (req, res) => {
+  const status = String(req.body?.status || '');
+  if (!['reviewing', 'resolved', 'dismissed', 'open'].includes(status)) return res.status(400).json({ error: 'Choose a valid report status.' });
+  try {
+    const result = await query(
+      `UPDATE content_reports SET status = $2, reviewed_at = CASE WHEN $2 = 'open' THEN NULL ELSE NOW() END
+       WHERE id = $1 RETURNING id, status`,
+      [req.params.id, status]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Report not found.' });
+    res.json({ success: true, report: result.rows[0] });
+  } catch (error) {
+    console.error('Could not update report:', error.message);
+    res.status(500).json({ error: 'Report status could not be updated.' });
+  }
+});
+
+app.get('/api/admin/support', requireAdminApi, async (req, res) => {
+  try {
+    const result = await query('SELECT * FROM support_messages ORDER BY created_at DESC LIMIT 200');
+    res.set('Cache-Control', 'no-store').json(result.rows);
+  } catch (error) {
+    console.error('Could not load support messages:', error.message);
+    res.status(500).json({ error: 'Support messages could not be loaded.' });
+  }
+});
+
+app.patch('/api/admin/support/:id', requireAdminApi, async (req, res) => {
+  const status = String(req.body?.status || '');
+  if (!['open', 'in_progress', 'resolved'].includes(status)) return res.status(400).json({ error: 'Choose a valid support status.' });
+  try {
+    const result = await query(
+      `UPDATE support_messages SET status = $2, resolved_at = CASE WHEN $2 = 'resolved' THEN NOW() ELSE NULL END
+       WHERE id = $1 RETURNING id, status`,
+      [req.params.id, status]
+    );
+    if (!result.rowCount) return res.status(404).json({ error: 'Support message not found.' });
+    res.json({ success: true, message: result.rows[0] });
+  } catch (error) {
+    console.error('Could not update support message:', error.message);
+    res.status(500).json({ error: 'Support status could not be updated.' });
   }
 });
 
@@ -1671,9 +2097,6 @@ app.get('/api/admin-data', requireAdminApi, async (req, res) => {
 
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
-  if (error instanceof multer.MulterError) {
-    return res.status(400).json({ error: 'The upload could not be processed. Check the file size and number of files.' });
-  }
   const status = Number(error.status) || 500;
   if (status >= 500) console.error('Unhandled request error:', error.message);
   return res.status(status).json({ error: status === 415 ? error.message : 'The request could not be processed.' });

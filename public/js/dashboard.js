@@ -7,6 +7,58 @@ function stopLoader() {
   if (loadingOverlay) loadingOverlay.classList.remove('open');
 }
 
+const MEDIA_LIMITS_MB = Object.freeze({ coverImage: 12, profileImage: 12, sketches: 12, audio: 20, moodAudio: 20, video: 100 });
+
+function setUploadProgress(message) {
+  const copy = loadingOverlay?.querySelector('.loading-sub');
+  if (copy) copy.textContent = message;
+}
+
+async function uploadMediaDirect(file, field, onProgress) {
+  if (!file) return null;
+  const limitMb = MEDIA_LIMITS_MB[field] || 12;
+  if (file.size <= 0 || file.size > limitMb * 1024 * 1024) {
+    throw new Error(`${field === 'video' ? 'Video' : 'File'} exceeds the ${limitMb} MB limit.`);
+  }
+  if (!window.tus?.Upload) throw new Error('The secure upload service did not load. Refresh the page and try again.');
+
+  const signResponse = await fetch('/api/media-upload/sign', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ field, contentType: file.type, size: file.size })
+  });
+  const signData = await signResponse.json().catch(() => ({}));
+  if (!signResponse.ok) throw new Error(signData.error || 'Secure upload could not be prepared.');
+
+  return new Promise((resolve, reject) => {
+    const upload = new window.tus.Upload(file, {
+      endpoint: signData.endpoint,
+      headers: { 'x-signature': signData.token },
+      uploadDataDuringCreation: true,
+      removeFingerprintOnSuccess: true,
+      chunkSize: 6 * 1024 * 1024,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      metadata: {
+        bucketName: signData.bucket,
+        objectName: signData.path,
+        contentType: file.type,
+        cacheControl: '3600'
+      },
+      onError(error) { reject(new Error(error?.message || 'The upload was interrupted. Please try again.')); },
+      onProgress(bytesUploaded, bytesTotal) {
+        const percentage = bytesTotal ? Math.round((bytesUploaded / bytesTotal) * 100) : 0;
+        onProgress?.(percentage);
+      },
+      onSuccess() { resolve(signData.path); }
+    });
+    upload.findPreviousUploads().then(previous => {
+      if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+      upload.start();
+    }).catch(reject);
+  });
+}
+
 // --- DASHBOARD LOGIC ---
 const modal = document.getElementById('modal');
 const profileModal = document.getElementById('profile-modal');
@@ -60,16 +112,38 @@ cancelProfileBtn.addEventListener('click', () => profileModal.classList.remove('
 profileForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   const btn = profileForm.querySelector('button[type="submit"]');
-  btn.textContent = 'Saving...';
-  const formData = new FormData(profileForm);
+  btn.disabled = true;
+  btn.textContent = 'Saving…';
+  const profileImage = profileForm.querySelector('input[name="profileImage"]')?.files?.[0] || null;
   try {
-    const res = await fetch('/api/profile', { method: 'POST', body: formData });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Profile could not be saved.');
+    let profileImagePath = null;
+    if (profileImage) {
+      profileImagePath = await uploadMediaDirect(profileImage, 'profileImage', percentage => {
+        btn.textContent = `Uploading ${percentage}%…`;
+      });
+    }
+    const response = await fetch('/api/profile', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        name: document.getElementById('profile-name').value,
+        bio: document.getElementById('profile-bio').value,
+        profileImagePath
+      })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'Profile could not be saved.');
     document.getElementById('header-artist-name').textContent = data.name || 'Your studio';
+    profileForm.querySelector('input[name="profileImage"]').value = '';
     profileModal.classList.remove('open');
-    loadWorks(); 
-  } catch (err) { alert(err.message || 'Profile could not be saved.'); } finally { btn.textContent = 'Save Profile'; }
+    await loadWorks();
+  } catch (error) {
+    alert(error.message || 'Profile could not be saved.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Save Profile';
+  }
 });
 
 // Standard File Uploads
@@ -79,12 +153,13 @@ const fileMappings = [
   { box: 'profile-box', input: 'profileImage' }
 ];
 
-const MAX_FILE_SIZE_MB = 50;
+const MAX_FILE_SIZE_MB = 100;
 const MAX_VIDEO_SEC = 600;
 const MAX_AUDIO_SEC = 300;
 
 async function validateFile(file, inputType) {
-  if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) { alert(`File too large. Max ${MAX_FILE_SIZE_MB}MB.`); return false; }
+  const limitMb = MEDIA_LIMITS_MB[inputType] || 12;
+  if (file.size > limitMb * 1024 * 1024) { alert(`File too large. The limit is ${limitMb} MB.`); return false; }
   if (inputType === 'video' && file.type.startsWith('video/')) {
     const duration = await getMediaDuration(file, 'video');
     if (duration > MAX_VIDEO_SEC) { alert(`Video must be 10 mins or shorter.`); return false; }
@@ -141,8 +216,8 @@ sketchSlots.forEach((slot, index) => {
 sketchInput.addEventListener('change', (e) => {
   if (e.target.files.length > 0 && activeSlotIndex !== -1) {
     const file = e.target.files[0];
-    if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
-      alert(`Image too large. Max ${MAX_FILE_SIZE_MB}MB.`); return;
+    if (file.size > MEDIA_LIMITS_MB.sketches * 1024 * 1024 || !file.type.startsWith('image/')) {
+      alert('Choose an image up to 12 MB.'); return;
     }
     
     const currentIndex = activeSlotIndex;
@@ -648,14 +723,212 @@ function renderWorkCard(work) {
   });
 }
 
-function openQrModal(id) {
-  const url = `${window.location.origin}/index.html?id=${encodeURIComponent(id)}`;
-  const qrContainer = document.getElementById('qrcode');
-  qrContainer.innerHTML = '';
-  new QRCode(qrContainer, { text: url, width: 200, height: 200, colorDark : "#000000", colorLight : "#ffffff", correctLevel : QRCode.CorrectLevel.H });
-  document.getElementById('qr-link').textContent = url;
-  qrModal.classList.add('open');
+let activeQrWork = null;
+let activeQrMatrix = null;
+let tagPricing = null;
+
+function createQrObject(url, size = 320) {
+  const temporary = document.createElement('div');
+  temporary.style.cssText = 'position:fixed;left:-10000px;top:-10000px;width:1px;height:1px;overflow:hidden';
+  document.body.appendChild(temporary);
+  const instance = new QRCode(temporary, {
+    text: url, width: size, height: size,
+    colorDark: '#000000', colorLight: '#ffffff',
+    correctLevel: QRCode.CorrectLevel.H
+  });
+  const matrix = instance?._oQRCode;
+  if (!matrix || typeof matrix.getModuleCount !== 'function' || typeof matrix.isDark !== 'function') {
+    temporary.remove();
+    throw new Error('The QR generator could not prepare this artwork code.');
+  }
+  return { temporary, instance, matrix };
 }
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;'
+  })[character]);
+}
+
+function createQrSvg(matrix, title = 'Gesso artwork QR code') {
+  const modules = matrix.getModuleCount();
+  const quiet = 4;
+  const size = modules + quiet * 2;
+  const safeTitle = escapeXml(title);
+  let path = '';
+  for (let row = 0; row < modules; row += 1) {
+    for (let col = 0; col < modules; col += 1) {
+      if (matrix.isDark(row, col)) path += `M${col + quiet} ${row + quiet}h1v1h-1z`;
+    }
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${safeTitle}"><title>${safeTitle}</title><rect width="100%" height="100%" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+function downloadQrSvg() {
+  if (!activeQrMatrix || !activeQrWork) return;
+  const svg = createQrSvg(activeQrMatrix, `${activeQrWork.title} — Gesso QR`);
+  downloadBlob(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), `gesso-${activeQrWork.id}-qr.svg`);
+}
+
+function downloadQrPng() {
+  if (!activeQrMatrix || !activeQrWork) return;
+  const modules = activeQrMatrix.getModuleCount();
+  const quiet = 4;
+  const total = modules + quiet * 2;
+  const outputSize = 1600;
+  const scale = outputSize / total;
+  const canvas = document.createElement('canvas');
+  canvas.width = outputSize;
+  canvas.height = outputSize;
+  const context = canvas.getContext('2d');
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, outputSize, outputSize);
+  context.fillStyle = '#000';
+  for (let row = 0; row < modules; row += 1) {
+    for (let col = 0; col < modules; col += 1) {
+      if (activeQrMatrix.isDark(row, col)) {
+        const x1 = Math.round((col + quiet) * scale);
+        const y1 = Math.round((row + quiet) * scale);
+        const x2 = Math.round((col + quiet + 1) * scale);
+        const y2 = Math.round((row + quiet + 1) * scale);
+        context.fillRect(x1, y1, x2 - x1, y2 - y1);
+      }
+    }
+  }
+  canvas.toBlob(blob => {
+    if (blob) downloadBlob(blob, `gesso-${activeQrWork.id}-qr-1600.png`);
+    else alert('The QR image could not be prepared. Please try again.');
+  }, 'image/png');
+}
+
+async function openQrModal(id) {
+  const qrContainer = document.getElementById('qrcode');
+  const titleElement = document.getElementById('qr-artwork-title');
+  const linkElement = document.getElementById('qr-link');
+  const orderButton = document.getElementById('qr-order-label');
+  qrContainer.replaceChildren();
+  titleElement.textContent = 'Preparing your artwork QR…';
+  linkElement.textContent = '';
+  activeQrWork = null;
+  activeQrMatrix = null;
+  qrModal.classList.add('open');
+  try {
+    const response = await fetch(`/api/works/${encodeURIComponent(id)}/label-data`, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'The artwork QR could not be prepared.');
+    const qr = createQrObject(data.url, 320);
+    const svg = createQrSvg(qr.matrix, `${data.title} — Gesso QR`);
+    qrContainer.innerHTML = svg;
+    qr.temporary.remove();
+    activeQrMatrix = qr.matrix;
+    activeQrWork = data;
+    titleElement.textContent = data.title;
+    linkElement.textContent = data.url;
+    orderButton.hidden = Boolean(data.archived);
+  } catch (error) {
+    titleElement.textContent = 'Your QR code could not load.';
+    linkElement.textContent = error.message;
+    orderButton.hidden = true;
+  }
+}
+
+function openTagOrderModal() {
+  if (!activeQrWork || activeQrWork.archived) return;
+  const modal = document.getElementById('label-order-modal');
+  const title = document.getElementById('label-order-work-title');
+  const priceCopy = document.getElementById('label-order-price-copy');
+  const feedback = document.getElementById('label-order-feedback');
+  title.textContent = activeQrWork.title;
+  feedback.textContent = '';
+  tagPricing = null;
+  document.getElementById('label-order-quantity').value = '1';
+  document.getElementById('label-order-total').textContent = 'Checking price…';
+  modal.classList.add('open');
+  fetch('/api/tag-orders/config', { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' })
+    .then(async response => {
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Label ordering is not available right now.');
+      tagPricing = data;
+      if (!data.canOrder) {
+        priceCopy.textContent = 'Printed label pricing is being finalised. You can download and print this QR yourself for now.';
+        document.getElementById('label-order-submit').disabled = true;
+        document.getElementById('label-order-total').textContent = 'Price not configured';
+        return;
+      }
+      priceCopy.textContent = `${formatRand(data.unitPriceZar)} per label · Delivery ${data.deliveryZar === 0 ? 'included' : formatRand(data.deliveryZar)}.`;
+      document.getElementById('label-order-submit').disabled = false;
+      updateTagOrderTotal();
+    })
+    .catch(error => {
+      priceCopy.textContent = error.message;
+      document.getElementById('label-order-submit').disabled = true;
+      document.getElementById('label-order-total').textContent = 'Unavailable';
+    });
+}
+
+function updateTagOrderTotal() {
+  if (!tagPricing?.canOrder) return;
+  const quantity = Math.max(1, Math.min(Number(tagPricing.maxQuantity) || 50, Number.parseInt(document.getElementById('label-order-quantity').value, 10) || 1));
+  document.getElementById('label-order-quantity').value = String(quantity);
+  const total = quantity * Number(tagPricing.unitPriceZar) + Number(tagPricing.deliveryZar || 0);
+  document.getElementById('label-order-total').textContent = formatRand(total);
+}
+
+qrModal.querySelector('#qr-download-svg').addEventListener('click', downloadQrSvg);
+qrModal.querySelector('#qr-download-png').addEventListener('click', downloadQrPng);
+qrModal.querySelector('#qr-print-label').addEventListener('click', () => {
+  if (activeQrWork) window.open(`/label-print.html?id=${encodeURIComponent(activeQrWork.id)}`, '_blank', 'noopener');
+});
+qrModal.querySelector('#qr-order-label').addEventListener('click', openTagOrderModal);
+
+document.getElementById('label-order-quantity').addEventListener('input', updateTagOrderTotal);
+document.getElementById('label-order-cancel').addEventListener('click', () => document.getElementById('label-order-modal').classList.remove('open'));
+document.getElementById('label-order-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!activeQrWork || !tagPricing?.canOrder) return;
+  const button = document.getElementById('label-order-submit');
+  const feedback = document.getElementById('label-order-feedback');
+  button.disabled = true;
+  button.textContent = 'Starting secure checkout…';
+  feedback.textContent = '';
+  try {
+    const body = {
+      workId: activeQrWork.id,
+      quantity: Number.parseInt(document.getElementById('label-order-quantity').value, 10),
+      recipientName: document.getElementById('label-recipient-name').value.trim(),
+      phone: document.getElementById('label-recipient-phone').value.trim(),
+      addressLine1: document.getElementById('label-address-1').value.trim(),
+      addressLine2: document.getElementById('label-address-2').value.trim(),
+      suburb: document.getElementById('label-suburb').value.trim(),
+      city: document.getElementById('label-city').value.trim(),
+      province: document.getElementById('label-province').value.trim(),
+      postalCode: document.getElementById('label-postal-code').value.trim(),
+      deliveryNotes: document.getElementById('label-delivery-notes').value.trim()
+    };
+    const response = await fetch('/api/tag-orders', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin', body: JSON.stringify(body)
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || 'The label order could not be started.');
+    window.location.assign(data.checkoutUrl);
+  } catch (error) {
+    feedback.textContent = error.message;
+    button.disabled = false;
+    button.textContent = 'Continue to payment';
+  }
+});
 
 addBtn.addEventListener('click', () => { resetForm(); modal.classList.add('open'); });
 cancelBtn.addEventListener('click', () => { resetForm(); modal.classList.remove('open'); });
@@ -667,11 +940,11 @@ document.querySelectorAll('.modal').forEach(m => {
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
-  
   const submitBtn = document.getElementById('submit-btn');
   const editId = document.getElementById('edit-id').value;
   const isEditing = editId !== '';
-  const newCover = form.querySelector('input[name="coverImage"]')?.files?.[0];
+  const fileFor = name => form.querySelector(`input[name="${name}"]`)?.files?.[0] || null;
+  const newCover = fileFor('coverImage');
   if (!newCover && !editingWork?.coverImageUrl) {
     alert('Add a photo of the artwork before publishing.');
     return;
@@ -681,33 +954,46 @@ form.addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = isEditing ? 'Saving…' : 'Publishing…';
   startLoader();
-
-  const formData = new FormData(form);
-  
-  // Keep the three existing image positions stable when only one is replaced.
-  const sketchPlan = uploadedSketches.map((file, index) => {
-    if (file) {
-      formData.append('sketches', file);
-      return 'new';
-    }
-    return existingSketches[index] || null;
-  });
-  formData.append('sketchPlan', JSON.stringify(sketchPlan));
-  formData.append('sketchCaptions', JSON.stringify(sketchCaptionInputs.map(input => input.value.trim().slice(0, 280))));
-
-  const endpoint = isEditing ? `/api/works/${editId}/edit` : '/api/works';
-
   try {
-    const response = await fetch(endpoint, { method: 'POST', body: formData });
+    const uploadOne = async (field, label) => {
+      const file = fileFor(field);
+      if (!file) return null;
+      setUploadProgress(`${label} · 0%`);
+      return uploadMediaDirect(file, field, percent => setUploadProgress(`${label} · ${percent}%`));
+    };
+    const coverImagePath = await uploadOne('coverImage', 'Uploading artwork image');
+    const audioPath = await uploadOne('audio', 'Uploading artist voice note');
+    const moodAudioPath = await uploadOne('moodAudio', 'Uploading soundtrack');
+    const videoPath = await uploadOne('video', 'Uploading studio video');
+    const sketches = [];
+    for (let index = 0; index < 3; index += 1) {
+      let path = existingSketches[index] || '';
+      if (uploadedSketches[index]) {
+        setUploadProgress(`Uploading process image ${index + 1} · 0%`);
+        path = await uploadMediaDirect(uploadedSketches[index], 'sketches', percent => setUploadProgress(`Uploading process image ${index + 1} · ${percent}%`));
+      }
+      if (path) sketches.push({ path, caption: String(sketchCaptionInputs[index]?.value || '').trim().slice(0, 280) });
+    }
+    setUploadProgress(isEditing ? 'Saving your artwork…' : 'Publishing your artwork…');
+    const body = {
+      title: document.getElementById('form-title').value,
+      medium: document.getElementById('form-medium').value,
+      price: document.getElementById('form-price').value,
+      coverImagePath, audioPath, moodAudioPath, videoPath, sketches
+    };
+    const endpoint = isEditing ? `/api/works/${encodeURIComponent(editId)}/edit` : '/api/works';
+    const response = await fetch(endpoint, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin', body: JSON.stringify(body)
+    });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Artwork could not be saved.');
-
     await loadWorks();
     resetForm();
     stopLoader();
     submitBtn.disabled = false;
+    submitBtn.textContent = 'Publish artwork';
     if (!isEditing && data.id) openQrModal(data.id);
-
   } catch (error) {
     console.error('Failed to save artwork:', error);
     alert(error.message || 'Upload failed. Please try again.');

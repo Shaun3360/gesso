@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F3F1E9">
+  <title>Print your Gesso artwork label</title>
+  <link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/brand.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body class="gesso-label-print-page">
+  <main class="gesso-label-print-main">
+    <div class="gesso-label-print-actions"><a href="/dashboard.html" class="button button-light">Back to studio</a><button type="button" id="print-label-btn" class="button button-dark" disabled>Print / Save PDF</button></div>
+    <div id="gesso-print-label" class="gesso-print-label">
+      <div class="gesso-print-brand"><span>gesso<span>.</span></span><b>STEP INSIDE</b></div>
+      <div class="gesso-print-content">
+        <div class="gesso-print-copy"><span class="section-kicker">THE PRIVATE LAYER OF ART</span><h1>There's more to this artwork.</h1><p>Hear the artist. Discover what lives behind the work.</p><strong id="print-artwork-title">Loading artwork…</strong><small id="print-artist-name">Gesso artist</small></div>
+        <div class="gesso-print-qr"><div id="print-qrcode" aria-label="Artwork QR code"></div><small>SCAN TO STEP INSIDE</small></div>
+      </div>
+      <div class="gesso-print-footer"><span>YOU SAW THE ART. NOW STEP INSIDE IT.</span><span>GESSO</span></div>
+    </div>
+    <p id="print-label-feedback" class="gesso-page-feedback" role="status" aria-live="polite">This label is sized for a compact rectangular sticker. Use your printer's actual-size setting for the cleanest result.</p>
+  </main>
+  <script src="js/label-print.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#F3F1E9">
+  <title>Gesso support</title><link rel="icon" type="image/svg+xml" href="logo.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/brand.css">
+</head>
+<body class="unlocked-page gesso-support-page">
+  <header class="site-nav"><a href="/" class="gesso-wordmark"><img src="logo.svg" alt="" width="38" height="38"><span>gesso<span class="wordmark-period">.</span></span></a><a href="/" class="button button-light">Back to Gesso</a></header>
+  <main class="page-width gesso-support-main">
+    <span class="section-kicker">WE'RE HERE TO HELP</span><h1>Something not quite right?</h1><p class="gesso-page-intro">Tell us what happened. If it's about a payment or artwork, include the reference so we can find it.</p>
+    <form id="support-form" class="gesso-support-form">
+      <div class="form-group"><label for="support-email">Your email</label><input type="email" id="support-email" autocomplete="email" required></div>
+      <div class="form-group"><label for="support-topic">What do you need help with?</label><select id="support-topic" required><option value="">Choose a topic</option><option>Payment or receipt</option><option>Artwork access</option><option>My collection</option><option>Artist account</option><option>Printed QR labels</option><option>Something else</option></select></div>
+      <div class="form-group"><label for="support-reference">Payment or artwork reference <span class="optional-label">Optional</span></label><input id="support-reference" maxlength="120" placeholder="e.g. payment reference or artwork link"></div>
+      <div class="form-group"><label for="support-message">Tell us what happened</label><textarea id="support-message" rows="5" maxlength="3000" required placeholder="A little detail will help us look into it."></textarea></div>
+      <button id="support-submit" type="submit" class="button button-dark">Send to Gesso</button>
+      <p id="support-feedback" class="gesso-form-feedback" role="status" aria-live="polite"></p>
+    </form>
+  </main>
+  <script src="js/support.js" defer></script>
+</body>
+</html>

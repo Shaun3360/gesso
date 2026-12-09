@@ -1,9 +1,7 @@
 const featuredGrid = document.getElementById('featured-grid');
 
-// One known test upload (a mural used during development) is intentionally
-// excluded from homepage discovery. Delete this ID from the list once the
-// test artwork has been removed from the database, or add other test IDs here.
-const HOME_DISCOVERY_EXCLUDED_IDS = new Set(['1796559092758']);
+// Fresh From Studio shows the newest eight published artworks with a cover image.
+// Archived works are excluded by the public API; no individual artist or artwork is hardcoded out.
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -76,8 +74,7 @@ async function loadFreshWorks() {
     if (!response.ok) throw new Error(`Could not load artwork (${response.status})`);
     const records = await response.json();
     const freshWorks = (Array.isArray(records) ? records : [])
-      .filter(work => !HOME_DISCOVERY_EXCLUDED_IDS.has(String(work.id)))
-      .filter(work => work.coverImageUrl)
+      .filter(work => !work.archivedAt && work.coverImageUrl)
       .sort((a, b) => Number(b.id) - Number(a.id));
 
     if (!freshWorks.length) {
