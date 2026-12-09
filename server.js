@@ -9,6 +9,7 @@ const { createClient } = require('@supabase/supabase-js');
 const { Pool } = require('pg');
 const { verifyPaystackWebhookSignature } = require('./lib/paystack-webhook');
 const { parseTagPricing, calculateTagOrderTotal } = require('./lib/tag-pricing');
+const { buildSignedTusEndpoint } = require('./lib/supabase-upload');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -559,9 +560,7 @@ app.post('/api/media-upload/sign', requireApiAuth, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '2 hours')`,
       [objectPath, req.artist.id, field, contentType, size]
     );
-    const projectUrl = new URL(process.env.SUPABASE_URL);
-    const endpointHost = projectUrl.hostname.replace('.supabase.co', '.storage.supabase.co');
-    const endpoint = `${projectUrl.protocol}//${endpointHost}/storage/v1/upload/resumable`;
+    const endpoint = buildSignedTusEndpoint(process.env.SUPABASE_URL);
     res.set('Cache-Control', 'no-store').json({ path: objectPath, token: data.token, endpoint, bucket: STORAGE_BUCKET });
   } catch (error) {
     console.error('Could not prepare media upload:', error.message);
