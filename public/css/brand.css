@@ -1607,8 +1607,34 @@ body.artist-preview-open { overflow: hidden; }
 /* Phase 08 — QR label hand-off, one-artwork orders, and practical support screens. */
 .gesso-qr-modal { max-width: 520px; text-align: left !important; }
 .gesso-qr-modal > h2 { margin: 7px 0 6px; }
-.gesso-qr-preview { display: grid; place-items: center; width: 190px; height: 190px; margin: 20px auto 10px; padding: 11px; border-radius: 18px; background: #fff; border: 1px solid rgba(25,25,28,.08); }
-.gesso-qr-preview svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
+.gesso-qr-preview {
+  display: grid;
+  place-items: center;
+  width: min(100%, 320px);
+  aspect-ratio: 1;
+  height: auto;
+  margin: 20px auto 12px;
+  padding: 10px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid rgba(25,25,28,.08);
+}
+.gesso-qr-preview > #qrcode {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+.gesso-qr-preview #qrcode svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  shape-rendering: crispEdges;
+}
 .gesso-qr-title { display: block; text-align: center; font: 600 13px var(--gesso-ui, 'DM Sans', sans-serif); color: var(--gesso-carbon, #19191C); }
 .gesso-qr-url { max-width: 100%; margin: 6px 0 18px; color: var(--gesso-muted, #6D6D70); font: 10px/1.5 var(--gesso-ui, 'DM Sans', sans-serif); overflow-wrap: anywhere; text-align: center; }
 .gesso-qr-downloads { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; }
@@ -1765,4 +1791,123 @@ body.artist-preview-open { overflow: hidden; }
   .gesso-print-copy p { font-size: 6.5pt; }
   .gesso-print-copy strong, .gesso-print-copy small { font-size: 6.5pt; }
   .gesso-print-qr small, .gesso-print-footer { font-size: 5pt; }
+}
+
+
+/* Phase 08 UI refinement — make the orders-page return action readable at rest. */
+body.gesso-orders-page .site-nav a.button.button-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  padding: 10px 17px;
+  border: 1px solid var(--gesso-line-strong) !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  color: var(--gesso-carbon) !important;
+  box-shadow: 0 4px 14px rgba(25,25,28,.045);
+  font: 700 11px/1.1 var(--gesso-ui) !important;
+  text-decoration: none !important;
+  opacity: 1 !important;
+}
+body.gesso-orders-page .site-nav a.button.button-light:hover {
+  border-color: var(--gesso-signal) !important;
+  background: var(--gesso-signal) !important;
+  color: var(--gesso-carbon) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 7px 18px rgba(25,25,28,.08);
+}
+body.gesso-orders-page .site-nav a.button.button-light:focus-visible {
+  outline: 3px solid rgba(41,46,255,.28) !important;
+  outline-offset: 3px;
+}
+
+/* Artist sign-in confirmation — a clear, unmistakable success state. */
+.auth-success-panel {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-top: 17px;
+  padding: 18px;
+  border: 1px solid rgba(41,46,255,.16);
+  border-left: 4px solid var(--gesso-signal);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(25,25,28,.055);
+}
+.auth-success-mark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: var(--gesso-signal);
+  color: var(--gesso-carbon);
+}
+.auth-success-mark svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.auth-success-copy { min-width: 0; }
+.auth-success-copy .section-kicker { margin-bottom: 5px; font-size: 9px; }
+.auth-success-copy h2 {
+  margin: 0 0 7px;
+  color: var(--gesso-carbon);
+  font: 400 27px/1.05 var(--gesso-display);
+  letter-spacing: -.035em;
+}
+.auth-success-copy p {
+  margin: 0 0 7px;
+  color: var(--gesso-carbon);
+  font: 400 12px/1.55 var(--gesso-ui);
+  overflow-wrap: anywhere;
+}
+.auth-success-copy p strong { color: var(--gesso-ultramarine); font-weight: 700; }
+.auth-success-copy small {
+  display: block;
+  color: var(--gesso-muted);
+  font: 400 10px/1.55 var(--gesso-ui);
+}
+.auth-development-action {
+  grid-column: 2;
+  justify-self: start;
+  margin-top: 1px;
+  color: var(--gesso-ultramarine) !important;
+  font: 700 11px var(--gesso-ui);
+  text-decoration: none;
+}
+.auth-change-email {
+  grid-column: 2;
+  justify-self: start;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--gesso-muted);
+  font: 600 10px var(--gesso-ui);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.auth-change-email:hover { color: var(--gesso-ultramarine); }
+.auth-form .button.is-sent,
+.auth-form .button.is-sent:hover {
+  background: var(--gesso-ultramarine) !important;
+  border-color: var(--gesso-ultramarine) !important;
+  color: #fff !important;
+  cursor: default;
+  opacity: 1;
+  transform: none;
+  box-shadow: none;
+}
+.auth-feedback.is-error { color: #A33B3B; }
+@media (max-width: 560px) {
+  .auth-success-panel { grid-template-columns: 38px minmax(0, 1fr); gap: 10px; padding: 15px; }
+  .auth-success-mark { width: 38px; height: 38px; }
+  .auth-success-copy h2 { font-size: 24px; }
 }

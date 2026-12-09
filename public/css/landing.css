@@ -131,9 +131,9 @@ body.gesso-home-v2 { margin:0; background:var(--gh-paper); color:var(--gh-ink); 
 .gh-private-promise strong { font:400 22px var(--gh-display); }
 .gh-private-promise span { color:#bec0d0; font-size:10px; }
 .gh-fresh { padding-top:112px; padding-bottom:110px; }
-.gh-fresh-track { display:grid; grid-auto-columns:minmax(250px,1fr); grid-auto-flow:column; gap:18px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:var(--gh-blue) rgba(25,25,28,.1); padding:3px 2px 16px; }
+.gh-fresh-track { display:grid; grid-auto-columns:clamp(250px, 27vw, 320px); grid-auto-flow:column; gap:18px; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:thin; scrollbar-color:var(--gh-blue) rgba(25,25,28,.1); padding:3px 2px 16px; }
 .gh-fresh-card { min-width:0; overflow:hidden; scroll-snap-align:start; border-radius:21px; background:white; border:1px solid var(--gh-line); box-shadow:0 10px 30px rgba(23,25,37,.055); }
-.gh-fresh-image { position:relative; display:block; height:285px; overflow:hidden; background:#e2e1d8; }
+.gh-fresh-image { position:relative; display:block; height:220px; overflow:hidden; background:#e2e1d8; }
 .gh-fresh-image img { width:100%; height:100%; object-fit:cover; transition:transform .5s ease; }
 .gh-fresh-card:hover .gh-fresh-image img { transform:scale(1.035); }
 .gh-artwork-image-message { display:grid; place-items:center; width:100%; height:100%; color:#696d80; font-size:11px; }

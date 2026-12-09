@@ -34,6 +34,19 @@
         <button type="submit" class="button button-dark" id="login-submit">Email me a sign-in link ↗</button>
         <p class="auth-feedback" id="login-feedback" role="status" aria-live="polite">We'll send you a private link. No password to remember.</p>
       </form>
+      <section id="login-success" class="auth-success-panel" role="status" aria-live="polite" hidden>
+        <div class="auth-success-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></svg>
+        </div>
+        <div class="auth-success-copy">
+          <span class="section-kicker">YOUR LINK IS ON ITS WAY</span>
+          <h2>Check your inbox.</h2>
+          <p>We've sent a private sign-in link to <strong id="login-sent-email"></strong>.</p>
+          <small>Open the email and follow its link to enter your studio. It expires in 20 minutes. Check your spam folder if it doesn't arrive.</small>
+        </div>
+        <a id="login-development-link" class="auth-development-link auth-development-action" href="#" hidden>Open local sign-in link ↗</a>
+        <button type="button" id="login-change-email" class="auth-change-email">Use a different email</button>
+      </section>
       <div class="auth-separator"><span></span><small>YOUR ART, YOUR SPACE</small><span></span></div>
       <p class="auth-footnote">Collectors don't need an account to unlock an artwork. This is your artist space.</p>
     </section>
@@ -45,39 +58,84 @@
     const form = document.getElementById('login-form');
     const feedback = document.getElementById('login-feedback');
     const button = document.getElementById('login-submit');
+    const emailInput = document.getElementById('email');
+    const successPanel = document.getElementById('login-success');
+    const sentEmail = document.getElementById('login-sent-email');
+    const developmentLink = document.getElementById('login-development-link');
+    const changeEmailButton = document.getElementById('login-change-email');
+    const buttonLabel = 'Email me a sign-in link ↗';
     const params = new URLSearchParams(window.location.search);
-    if (params.get('signin') === 'expired') feedback.textContent = 'That sign-in link has expired. Send yourself a fresh one.';
-    if (params.get('signin') === 'invalid') feedback.textContent = 'That sign-in link is not valid. Please request another.';
-    if (params.get('signin') === 'error') feedback.textContent = 'We could not verify that link just now. Please try again.';
+
+    if (params.get('signin') === 'expired') {
+      feedback.textContent = 'That sign-in link has expired. Send yourself a fresh one.';
+      feedback.classList.add('is-error');
+    }
+    if (params.get('signin') === 'invalid') {
+      feedback.textContent = 'That sign-in link is not valid. Please request another.';
+      feedback.classList.add('is-error');
+    }
+    if (params.get('signin') === 'error') {
+      feedback.textContent = 'We could not verify that link just now. Please try again.';
+      feedback.classList.add('is-error');
+    }
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (!form.reportValidity()) return;
+      if (!form.reportValidity() || button.disabled) return;
+
+      const email = emailInput.value.trim();
       button.disabled = true;
+      button.setAttribute('aria-busy', 'true');
       button.textContent = 'Sending your link…';
-      feedback.textContent = '';
+      feedback.hidden = false;
+      feedback.classList.remove('is-error');
+      feedback.textContent = 'Sending your private sign-in link…';
+
       try {
         const response = await fetch('/api/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-          body: JSON.stringify({ email: document.getElementById('email').value.trim() })
+          body: JSON.stringify({ email })
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'We could not send your sign-in link.');
-        feedback.textContent = data.message || 'Check your inbox for your private sign-in link.';
+
+        sentEmail.textContent = email;
+        feedback.hidden = true;
+        successPanel.hidden = false;
+        emailInput.disabled = true;
+        button.textContent = 'Link sent ✓';
+        button.removeAttribute('aria-busy');
+        button.classList.add('is-sent');
+        button.setAttribute('aria-label', 'Sign-in link sent');
+
         if (data.developmentLink) {
-          const link = document.createElement('a');
-          link.href = data.developmentLink;
-          link.textContent = 'Open local sign-in link';
-          link.className = 'auth-development-link';
-          feedback.append(document.createTextNode(' '), link);
+          developmentLink.href = data.developmentLink;
+          developmentLink.hidden = false;
         }
       } catch (error) {
         feedback.textContent = error.message;
-      } finally {
+        feedback.classList.add('is-error');
         button.disabled = false;
-        button.textContent = 'Email me a sign-in link ↗';
+        button.textContent = buttonLabel;
+        button.removeAttribute('aria-busy');
       }
+    });
+
+    changeEmailButton.addEventListener('click', () => {
+      successPanel.hidden = true;
+      developmentLink.hidden = true;
+      developmentLink.removeAttribute('href');
+      emailInput.disabled = false;
+      button.disabled = false;
+      button.removeAttribute('aria-busy');
+      button.removeAttribute('aria-label');
+      button.classList.remove('is-sent');
+      button.textContent = buttonLabel;
+      feedback.hidden = false;
+      feedback.classList.remove('is-error');
+      feedback.textContent = "We'll send you a private link. No password to remember.";
+      emailInput.focus();
     });
   </script>
 </body>
